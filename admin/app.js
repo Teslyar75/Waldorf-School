@@ -316,13 +316,55 @@
           <div><label>Класи</label><input id="e-grades" value="${escapeHtml(item?.grades || '')}" placeholder="1–4, усі…"></div>
           <div><label>Відповідальні</label><input id="e-resp" value="${escapeHtml(item?.responsible || '')}"></div>
         </div>
-        <label>Зображення (URL)</label><input id="e-image" value="${escapeHtml(item?.image || '')}">
+        <label>Зображення</label>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+          <input id="e-image" value="${escapeHtml(item?.image || '')}" style="flex:1;min-width:220px">
+          <button type="button" class="btn secondary" id="e-pick">Обрати / завантажити</button>
+        </div>
+        <div id="e-prev" style="margin:.4rem 0">${item?.image ? `<img src="${escapeHtml(mediaUrl(item.image))}" alt="" style="width:160px;height:110px;object-fit:cover;border-radius:8px">` : ''}</div>
         <label>Опис</label><textarea id="e-desc">${escapeHtml(item?.description || '')}</textarea>
         <label class="check"><input type="checkbox" id="e-pub" ${item?.published !== false ? 'checked' : ''}> Показувати на сайті</label>
+        <label class="check"><input type="checkbox" id="e-rhythm" ${item?.showInRhythm !== false ? 'checked' : ''}> Показувати в слайдшоу «Ритм року»</label>
         <div style="display:flex;gap:.5rem;margin-top:.75rem">
           <button class="btn" id="e-save">Зберегти</button>
           <button class="btn secondary" id="e-cancel">Скасувати</button>
         </div>`;
+      const preview = () => {
+        const url = $('#e-image', ed).value.trim();
+        $('#e-prev', ed).innerHTML = url
+          ? `<img src="${escapeHtml(mediaUrl(url))}" alt="" style="width:160px;height:110px;object-fit:cover;border-radius:8px">`
+          : '';
+      };
+      $('#e-image', ed).addEventListener('input', preview);
+      $('#e-pick', ed).onclick = async () => {
+        let url = null;
+        if (window.StupeniAdminExtra && typeof window.StupeniAdminExtra.pickMedia === 'function') {
+          url = await window.StupeniAdminExtra.pickMedia();
+        } else {
+          url = await new Promise((resolve) => {
+            const inp = document.createElement('input');
+            inp.type = 'file';
+            inp.accept = 'image/*';
+            inp.onchange = async () => {
+              if (!inp.files[0]) return resolve(null);
+              const fd = new FormData();
+              fd.append('file', inp.files[0]);
+              try {
+                const it = await api('/api/admin/media/upload', { method: 'POST', body: fd });
+                resolve(it.url);
+              } catch (err) {
+                toast(err.message);
+                resolve(null);
+              }
+            };
+            inp.click();
+          });
+        }
+        if (url) {
+          $('#e-image', ed).value = url;
+          preview();
+        }
+      };
       $('#e-cancel', ed).onclick = () => ed.classList.add('hidden');
       $('#e-save', ed).onclick = async () => {
         const body = {
@@ -337,6 +379,7 @@
           image: $('#e-image', ed).value.trim(),
           description: $('#e-desc', ed).value,
           published: $('#e-pub', ed).checked,
+          showInRhythm: $('#e-rhythm', ed).checked,
         };
         if (item) await api(`/api/admin/events/${item.id}`, { method: 'PUT', body });
         else await api('/api/admin/events', { method: 'POST', body });

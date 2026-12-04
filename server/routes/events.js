@@ -18,6 +18,45 @@ function publicList() {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
+
+function normImageUrl(u) {
+  return String(u || '').replace(/\\/g, '/').replace(/^(\.\.\/|\.\/)+/, '/').replace(/\?.*$/, '');
+}
+
+function storeImageUrl(u) {
+  const n = normImageUrl(u);
+  if (/^https?:\/\//i.test(u)) return String(u);
+  return n.startsWith('/') ? n : '/' + n.replace(/^\/+/, '');
+}
+
+function syncImage(prevSrc, nextSrc, titleHint) {
+  if (!prevSrc || !nextSrc) return false;
+  const data = load();
+  const prev = normImageUrl(prevSrc);
+  const next = storeImageUrl(nextSrc);
+  const candidates = data.items.filter((e) => normImageUrl(e.image) === prev);
+  if (!candidates.length) return false;
+  let targets = candidates;
+  const hint = String(titleHint || '').toLowerCase().trim();
+  if (hint && candidates.length > 1) {
+    const better = candidates.filter((e) => {
+      const et = String(e.title || '').toLowerCase();
+      return et === hint || et.includes(hint) || hint.includes(et);
+    });
+    if (better.length) targets = better;
+  }
+  if (targets.length > 1) {
+    const rhythm = targets.filter((e) => e.showInRhythm !== false && e.type !== 'vacation' && e.type !== 'epoch');
+    if (rhythm.length) targets = rhythm;
+  }
+  for (const item of targets) {
+    item.image = next;
+    item.updatedAt = new Date().toISOString();
+  }
+  save(data);
+  return true;
+}
+
 function createAdminRouter() {
   const router = express.Router();
 
@@ -108,4 +147,4 @@ function createAdminRouter() {
   return router;
 }
 
-module.exports = { createAdminRouter, publicList, load };
+module.exports = { createAdminRouter, publicList, load, save, syncImage };

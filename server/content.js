@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const { readJson, writeJson } = require('./store');
+const { applyRhythmYear, syncRhythmEvent } = require('./rhythm-year');
 
 const ROOT = path.join(__dirname, '..');
 const OV_FILE = 'overrides.json';
@@ -165,6 +166,7 @@ function createMiddleware({ books, documents }) {
       if (docs.length) html = renderDocuments(html, docs);
     }
     html = applyOverrides(html, (loadOv().pages || {})[cp]);
+    html = applyRhythmYear(html);
     html = applyBanner(html, cp);
     html = applyNav(html, cp);
     res.type('html').send(html);
@@ -204,7 +206,15 @@ function createAdminRouter() {
     const d = loadOv(); d.pages = d.pages || {}; d.pages[p] = d.pages[p] || {};
     const o = { h: it.h, updatedAt: new Date().toISOString(), by: q.user && q.user.username };
     if (it.type === 'text') o.html = String(q.body.html ?? it.html).slice(0, 20000).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '');
-    else { if (q.body.src) o.src = String(q.body.src); if (q.body.pos) o.pos = String(q.body.pos).replace(/[^0-9.% ]/g, ''); if (q.body.alt !== undefined) o.alt = String(q.body.alt); }
+    else {
+      if (q.body.src) {
+        o.src = String(q.body.src);
+        const prevSrc = (d.pages[p][it.id] && d.pages[p][it.id].src) || it.src;
+        syncRhythmEvent(fs.readFileSync(fp, 'utf8'), prevSrc, o.src, it.src);
+      }
+      if (q.body.pos) o.pos = String(q.body.pos).replace(/[^0-9.% ]/g, '');
+      if (q.body.alt !== undefined) o.alt = String(q.body.alt);
+    }
     d.pages[p][it.id] = o; writeJson(OV_FILE, d); res.json({ ok: true, override: o });
   });
   r.delete('/page', (q, res) => {

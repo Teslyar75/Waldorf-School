@@ -77,6 +77,14 @@
     }
   }
 
+  function escHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   async function renderEvents() {
     const wrap = document.querySelector('[data-cms="events"]');
     if (!wrap) return;
@@ -84,21 +92,26 @@
     const { items } = await getJson('/api/public/events');
     const rhythm = (items || []).filter((e) => e.showInRhythm !== false && e.type !== 'vacation' && e.type !== 'epoch');
     const list = rhythm.length ? rhythm : items || [];
+    // Прибрати data-flickity, щоб авто-ініт теми не перезатер нову карусель.
+    carousel.removeAttribute('data-flickity');
     destroyFlickity(carousel);
     carousel.innerHTML = list
       .map(
         (e) => `<div class="carousel-cell flex">
-        <img src="${absUrl(e.image)}" alt="">
-        <h3>${e.title || ''}</h3>
+        <img src="${absUrl(e.image)}" alt="${escHtml(e.title || '')}">
+        <h3>${escHtml(e.title || '')}</h3>
       </div>`
       )
       .join('');
-    initFlickity(carousel, {
-      wrapAround: true,
-      autoPlay: 3000,
-      pauseAutoPlayOnHover: false,
-      cellAlign: 'left',
-    });
+    const startFlk = () =>
+      initFlickity(carousel, {
+        wrapAround: true,
+        autoPlay: 3000,
+        pauseAutoPlayOnHover: false,
+        cellAlign: 'left',
+      });
+    if (window.Flickity) startFlk();
+    else window.addEventListener('load', startFlk, { once: true });
   }
 
   async function renderGallery() {
