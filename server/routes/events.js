@@ -18,6 +18,52 @@ function publicList() {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
+// Слайдшоу «Ритм року»: підмножина подій календаря з власним порядком.
+function isRhythmEligible(e) {
+  return e.showInRhythm !== false && e.type !== 'vacation' && e.type !== 'epoch';
+}
+
+function hasRhythmOrder(e) {
+  return Number.isFinite(Number(e.rhythmOrder));
+}
+
+function rhythmCompare(a, b) {
+  const ar = hasRhythmOrder(a);
+  const br = hasRhythmOrder(b);
+  if (ar && br) return Number(a.rhythmOrder) - Number(b.rhythmOrder);
+  if (ar) return -1;
+  if (br) return 1;
+  return (a.order ?? 0) - (b.order ?? 0);
+}
+
+function rhythmList() {
+  return load()
+    .items.filter((e) => e.published !== false && isRhythmEligible(e))
+    .sort(rhythmCompare);
+}
+
+/** Призначає rhythmOrder слайдам, які його ще не мають (нові події — у кінець). */
+function normalizeRhythmOrder() {
+  const data = load();
+  const slides = data.items.filter(isRhythmEligible);
+  const assigned = slides.filter(hasRhythmOrder).sort(rhythmCompare);
+  const unassigned = slides
+    .filter((e) => !hasRhythmOrder(e))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (!unassigned.length) return;
+  let next = assigned.length ? Math.max(...assigned.map((e) => Number(e.rhythmOrder))) + 1 : 0;
+  unassigned.forEach((e) => { e.rhythmOrder = next++; });
+  save(data);
+}
+
+function nextRhythmOrder(items, excludeId) {
+  const nums = items
+    .filter((e) => isRhythmEligible(e) && e.id !== excludeId)
+    .map((e) => Number(e.rhythmOrder))
+    .filter(Number.isFinite);
+  return nums.length ? Math.max(...nums) + 1 : 0;
+}
+
 
 function normImageUrl(u) {
   return String(u || '').replace(/\\/g, '/').replace(/^(\.\.\/|\.\/)+/, '/').replace(/\?.*$/, '');
@@ -83,6 +129,7 @@ function createAdminRouter() {
       order: Number.isFinite(Number(req.body.order)) ? Number(req.body.order) : data.items.length,
       published: req.body.published !== false,
       showInRhythm: req.body.showInRhythm !== false,
+      rhythmOrder: req.body.showInRhythm !== false ? nextRhythmOrder(data.items) : undefined,
       updatedAt: new Date().toISOString(),
     };
     data.items.push(item);
@@ -95,6 +142,10 @@ function createAdminRouter() {
     const idx = data.items.findIndex((e) => e.id === req.params.id);
     if (idx < 0) return res.status(404).json({ error: 'Не знайдено' });
     const prev = data.items[idx];
+    const showInRhythm = req.body.showInRhythm !== undefined ? !!req.body.showInRhythm : prev.showInRhythm;
+    const rhythmOrder = req.body.rhythmOrder !== undefined
+      ? Number(req.body.rhythmOrder)
+      : (showInRhythm && prev.rhythmOrder === undefined ? nextRhythmOrder(data.items, prev.id) : prev.rhythmOrder);
     data.items[idx] = {
       ...prev,
       title: req.body.title ?? prev.title,
@@ -108,7 +159,8 @@ function createAdminRouter() {
       image: req.body.image ?? prev.image,
       order: req.body.order !== undefined ? Number(req.body.order) : prev.order,
       published: req.body.published !== undefined ? !!req.body.published : prev.published,
-      showInRhythm: req.body.showInRhythm !== undefined ? !!req.body.showInRhythm : prev.showInRhythm,
+      showInRhythm,
+      rhythmOrder,
       updatedAt: new Date().toISOString(),
     };
     save(data);
@@ -117,8 +169,10 @@ function createAdminRouter() {
 
   router.delete('/:id', (req, res) => {
     const data = load();
+    const it = data.items.find((e) => e.id === req.params.id);
     const next = data.items.filter((e) => e.id !== req.params.id);
     if (next.length === data.items.length) return res.status(404).json({ error: 'Не знайдено' });
+    if (it) { try { require('../trash').trashPush('Подія', FILE, it, req.user); } catch (err) { /* ignore */ } }
     save({ items: next });
     res.json({ ok: true });
   });
@@ -147,4 +201,41 @@ function createAdminRouter() {
   return router;
 }
 
-module.exports = { createAdminRouter, publicList, load, save, syncImage };
+/** Окремий API для слайдшоу «Ритм року» на головній. */
+function createRhythmRouter() {
+  const router = express.Router();
+
+  router.get('/', (_req, res) => {
+    normalizeRhythmOrder();
+    const items = rhythmList();
+    const inRhythm = new Set(items.map((e) => e.id));
+    const candidates = load().items
+      .filter((e) => e.published !== false && !inRhythm.has(e.id) && e.type !== 'vacation' && e.type !== 'epoch')
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    res.json({ items, candidates });
+  });
+
+  router.put('/reorder', (req, res) => {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const data = load();
+    const byId = new Map(data.items.map((e) => [e.id, e]));
+    const placed = new Set();
+    let next = 0;
+    for (const id of ids) {
+      const item = byId.get(id);
+      if (!item || placed.has(id)) continue;
+      item.rhythmOrder = next++;
+      placed.add(id);
+    }
+    const rest = data.items
+      .filter((e) => isRhythmEligible(e) && !placed.has(e.id))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    rest.forEach((e) => { e.rhythmOrder = next++; });
+    save(data);
+    res.json({ items: rhythmList() });
+  });
+
+  return router;
+}
+
+module.exports = { createAdminRouter, createRhythmRouter, publicList, rhythmList, load, save, syncImage };

@@ -3,30 +3,43 @@
   const USER_KEY = 'stupeni_cms_user';
 
   const TABS = [
-    { id: 'dashboard', label: 'Головна', permission: 'pages' },
-    { id: 'banners', label: 'Банери сторінок', permission: 'pages' },
-    { id: 'editor', label: 'Редактор сторінок', permission: 'pages' },
-    { id: 'documents', label: 'Документи', permission: 'pages' },
-    { id: 'books', label: 'Книги', permission: 'pages' },
-    { id: 'schools', label: 'Школи світу', permission: 'pages' },
-    { id: 'clubs', label: 'Гуртки', permission: 'pages' },
-    { id: 'news', label: 'Новини', permission: 'news' },
-    { id: 'events', label: 'Календар / Ритм року', permission: 'events' },
-    { id: 'media', label: 'Медіа', permission: 'media' },
-    { id: 'pages', label: 'Розділи', permission: 'pages' },
-    { id: 'staff', label: 'Педагоги', permission: 'pages' },
-    { id: 'applications', label: 'Заявки на вступ', permission: 'settings' },
-    { id: 'contact', label: 'Звернення', permission: 'settings' },
-    { id: 'nav', label: 'Навігація', permission: 'nav' },
-    { id: 'settings', label: 'Налаштування', permission: 'settings' },
-    { id: 'account', label: 'Мій пароль', permission: 'password:self' },
-    { id: 'users', label: 'Користувачі', permission: 'users', superOnly: true },
+    { id: 'dashboard', label: 'Головна', permission: 'pages', group: 'overview', icon: '⌂' },
+    { id: 'news', label: 'Новини', permission: 'news', group: 'content', icon: '✎' },
+    { id: 'events', label: 'Календар', permission: 'events', group: 'content', icon: '▤' },
+    { id: 'rhythm', label: 'Ритм року', permission: 'events', group: 'content', icon: '❖' },
+    { id: 'editor', label: 'Редактор сторінок', permission: 'pages', group: 'pages', icon: '▢' },
+    { id: 'banners', label: 'Банери сторінок', permission: 'pages', group: 'pages', icon: '▣' },
+    { id: 'pages', label: 'Розділи', permission: 'pages', group: 'pages', icon: '☰' },
+    { id: 'nav', label: 'Навігація', permission: 'nav', group: 'pages', icon: '⇄' },
+    { id: 'media', label: 'Медіатека', permission: 'media', group: 'library', icon: '▩' },
+    { id: 'documents', label: 'Документи', permission: 'pages', group: 'library', icon: '▤' },
+    { id: 'books', label: 'Книги', permission: 'pages', group: 'library', icon: '▥' },
+    { id: 'clubs', label: 'Гуртки', permission: 'pages', group: 'library', icon: '✦' },
+    { id: 'schools', label: 'Школи світу', permission: 'pages', group: 'library', icon: '◍' },
+    { id: 'screens', label: 'Екрани і навчання', permission: 'pages', group: 'library', icon: '◉' },
+    { id: 'staff', label: 'Педагоги', permission: 'pages', group: 'people', icon: '☺' },
+    { id: 'applications', label: 'Заявки на вступ', permission: 'settings', group: 'inbox', icon: '✉' },
+    { id: 'contact', label: 'Звернення', permission: 'settings', group: 'inbox', icon: '✉' },
+    { id: 'settings', label: 'Налаштування', permission: 'settings', group: 'system', icon: '⚙' },
+    { id: 'trash', label: 'Кошик', permission: 'pages', group: 'system', icon: '🗑' },
+    { id: 'account', label: 'Мій пароль', permission: 'password:self', group: 'system', icon: '⚿' },
+    { id: 'users', label: 'Користувачі', permission: 'users', group: 'system', icon: '⚇', superOnly: true },
+  ];
+
+  const GROUPS = [
+    { id: 'overview', label: 'Огляд' },
+    { id: 'content', label: 'Контент' },
+    { id: 'pages', label: 'Сторінки сайту' },
+    { id: 'library', label: 'Медіа та матеріали' },
+    { id: 'people', label: 'Люди' },
+    { id: 'inbox', label: 'Звернення' },
+    { id: 'system', label: 'Система' },
   ];
 
   let state = {
     token: localStorage.getItem(TOKEN_KEY) || '',
     user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
-    tab: 'news',
+    tab: 'dashboard',
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -109,11 +122,23 @@
   function showApp() {
     $('#login-view').classList.add('hidden');
     $('#app-view').classList.remove('hidden');
-    $('#who').textContent = `${state.user.displayName || state.user.username} · ${roleLabel(state.user.role)}`;
+    $('#who').textContent = state.user.displayName || state.user.username;
+    const wr = $('#who-role');
+    if (wr) wr.textContent = roleLabel(state.user.role);
     renderTabs();
-    const first = TABS.find((t) => tabVisible(t));
-    state.tab = first?.id || 'account';
+    const target = state.tab && TABS.find((t) => t.id === state.tab && tabVisible(t)) ? state.tab : null;
+    state.tab = target || (TABS.find((t) => tabVisible(t)) || {}).id || 'account';
     render();
+    loadCounts();
+  }
+
+  /** Лічильники для бейджів у меню (нові звернення, чернетки). */
+  async function loadCounts() {
+    try {
+      const { counts } = await api('/api/admin/dashboard');
+      state.counts = counts || {};
+      renderTabs();
+    } catch (_) { /* ignore */ }
   }
 
   function roleLabel(role) {
@@ -132,27 +157,56 @@
     return can(tab.permission);
   }
 
+  /** Бейдж-лічильник для пункту меню. */
+  function tabBadge(id) {
+    const c = state.counts || {};
+    if (id === 'applications' && c.applicationsNew) return '<em class="nav-badge">' + c.applicationsNew + '</em>';
+    if (id === 'contact' && c.contactNew) return '<em class="nav-badge">' + c.contactNew + '</em>';
+    if (id === 'news' && c.draftNews) return '<em class="nav-badge soft">' + c.draftNews + '</em>';
+    return '';
+  }
+
   function renderTabs() {
     const nav = $('#nav-tabs');
-    nav.innerHTML = TABS.filter(tabVisible)
+    const visible = TABS.filter(tabVisible);
+    const byGroup = GROUPS.map((g) => ({ ...g, items: visible.filter((t) => t.group === g.id) })).filter((g) => g.items.length);
+    nav.className = 'nav-groups';
+    nav.innerHTML = byGroup
       .map(
-        (t) =>
-          `<button type="button" class="nav-btn ${state.tab === t.id ? 'active' : ''}" data-tab="${t.id}">${escapeHtml(t.label)}</button>`
+        (g) => '<div class="nav-group"><div class="nav-group-title">' + escapeHtml(g.label) + '</div>' +
+          g.items.map(
+            (t) => '<button type="button" class="nav-btn ' + (state.tab === t.id ? 'active' : '') + '" data-tab="' + t.id + '">' +
+              '<span class="nav-ico" aria-hidden="true">' + (t.icon || '•') + '</span>' +
+              '<span class="nav-lbl">' + escapeHtml(t.label) + '</span>' + tabBadge(t.id) + '</button>'
+          ).join('') +
+        '</div>'
       )
       .join('');
     $$('.nav-btn', nav).forEach((btn) => {
       btn.onclick = () => {
         if (window.StupeniAdminGuard && !window.StupeniAdminGuard()) return;
-        state.tab = btn.dataset.tab;
-        renderTabs();
-        render();
+        go(btn.dataset.tab);
       };
     });
   }
 
-  window.StupeniAdmin = { api, toast, escapeHtml, mediaUrl, isImageUrl, can, state, go: (t) => { if (window.StupeniAdminGuard && !window.StupeniAdminGuard()) return; state.tab = t; renderTabs(); render(); } };
+  /** Перехід на вкладку; focus = { id } або { path } — одразу відкрити потрібний запис. */
+  function go(tab, focus) {
+    if (window.StupeniAdminGuard && !window.StupeniAdminGuard()) return;
+    state.tab = tab;
+    state.focus = focus || null;
+    renderTabs();
+    render();
+  }
+  window.StupeniAdmin = {
+    api, toast, escapeHtml, mediaUrl, isImageUrl, can, state, go,
+    refreshCounts: () => loadCounts(),
+    /** Забрати «фокус», щоб запис не відкривався повторно після перемальовування. */
+    takeFocus: (tab) => { if (state.tab !== tab) return null; const f = state.focus; state.focus = null; return f; },
+  };
   async function render() {
     const root = $('#content');
+    updateCrumbs();
     root.innerHTML = '<p class="muted">Завантаження…</p>';
     try {
       if (state.tab === 'news') await renderNews(root);
@@ -166,6 +220,7 @@
       else if (state.tab === 'settings') await renderSettings(root);
       else if (state.tab === 'account') renderAccount(root);
       else if (state.tab === 'users') await renderUsers(root);
+      else if (state.tab === 'trash') await renderTrash(root);
       else if (window.StupeniAdminExtra && window.StupeniAdminExtra[state.tab]) await window.StupeniAdminExtra[state.tab](root);
     } catch (e) {
       root.innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`;
@@ -205,12 +260,14 @@
     });
     $$('[data-del]', root).forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('Видалити новину?')) return;
+        if (!confirm('Видалити новину? Її можна буде відновити з кошика.')) return;
         await api(`/api/admin/news/${b.dataset.del}`, { method: 'DELETE' });
         toast('Видалено');
         render();
       };
     });
+    const fNews = window.StupeniAdmin.takeFocus('news');
+    if (fNews) setTimeout(() => { if (fNews.id) { const hit = items.find((x) => x.id === fNews.id); if (hit) openNewsEditor(hit); } else openNewsEditor(null); }, 0);
 
     function openNewsEditor(item) {
       const ed = $('#news-editor', root);
@@ -250,8 +307,10 @@
         };
         if (item) await api(`/api/admin/news/${item.id}`, { method: 'PUT', body });
         else await api('/api/admin/news', { method: 'POST', body });
+        if (window.StupeniDirty) window.StupeniDirty.clear();
         toast('Збережено');
         render();
+        if (window.StupeniAdmin) window.StupeniAdmin.refreshCounts();
       };
     }
   }
@@ -261,9 +320,10 @@
     const { items } = await api('/api/admin/events');
     root.innerHTML = `
       <div class="toolbar">
-        <h2>Календар / Ритм року</h2>
+        <h2>Календар подій</h2>
         <button class="btn" id="ev-new">+ Подія</button>
       </div>
+      <p class="muted">Слайдшоу «Ритм року» на головній редагується в окремій вкладці. Прапорець «Показувати в слайдшоу» нижче також керує появою події на головній.</p>
       <div id="ev-editor" class="editor panel hidden"></div>
       <table class="table"><thead><tr>
         <th>Порядок</th><th>Назва</th><th>Сезон / дата</th><th>Фото</th><th></th>
@@ -290,12 +350,14 @@
     });
     $$('[data-del]', root).forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('Видалити подію?')) return;
+        if (!confirm('Видалити подію? Її можна буде відновити з кошика.')) return;
         await api(`/api/admin/events/${b.dataset.del}`, { method: 'DELETE' });
         toast('Видалено');
         render();
       };
     });
+    const fEv = window.StupeniAdmin.takeFocus('events');
+    if (fEv && fEv.id) { const hit = items.find((x) => x.id === fEv.id); if (hit) setTimeout(() => openEv(hit), 0); }
 
     function openEv(item) {
       const ed = $('#ev-editor', root);
@@ -339,7 +401,7 @@
       $('#e-pick', ed).onclick = async () => {
         let url = null;
         if (window.StupeniAdminExtra && typeof window.StupeniAdminExtra.pickMedia === 'function') {
-          url = await window.StupeniAdminExtra.pickMedia();
+          url = await window.StupeniAdminExtra.pickMedia({ allowEdit: true, editorOptions: { aspectRatio: '16:9', title: 'Редактор фото події', showFocus: true } });
         } else {
           url = await new Promise((resolve) => {
             const inp = document.createElement('input');
@@ -383,6 +445,7 @@
         };
         if (item) await api(`/api/admin/events/${item.id}`, { method: 'PUT', body });
         else await api('/api/admin/events', { method: 'POST', body });
+        if (window.StupeniDirty) window.StupeniDirty.clear();
         toast('Збережено');
         render();
       };
@@ -432,30 +495,52 @@
     const { items } = await api('/api/admin/media');
     let filter = 'photos';
     let query = '';
+    const selected = new Set();
+    let shown = 60;
+    const syncBulk = () => {
+      const bar = $('#media-bulk', root);
+      if (!bar) return;
+      bar.classList.toggle('hidden', selected.size === 0);
+      const cnt = $('#media-selected', root);
+      if (cnt) cnt.textContent = 'Обрано: ' + selected.size;
+    };
 
     const photos = items.filter((m) => !m.document && isImageUrl(m.url));
     const docs = items.filter((m) => m.document || /\.pdf$/i.test(m.url || ''));
 
     root.innerHTML = `
       <div class="toolbar">
-        <h2>Медіа <span class="muted" id="media-count"></span></h2>
-        <form id="up-form" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:end">
-          <div><label>Файл</label><input type="file" id="up-file" accept="image/*" required></div>
-          <div><label>Назва</label><input id="up-title" placeholder="Підпис"></div>
+        <h2>Медіатека <span class="muted" id="media-count"></span></h2>
+        <button class="btn" id="up-open" type="button">+ Завантажити файли</button>
+      </div>
+      <div class="up-panel hidden" id="up-panel">
+        <form id="up-form">
+          <label class="check"><input type="checkbox" id="up-gal" checked> Додати в галерею сайту</label>
           <label class="check"><input type="checkbox" id="up-kids"> Діти на фото</label>
-          <label class="check"><input type="checkbox" id="up-gal" checked> У галерею</label>
-          <button class="btn" type="submit">Завантажити</button>
+          <div id="up-drop" class="x-drop">Перетягніть фото чи PDF сюди або <label class="link">оберіть файли<input type="file" id="up-file" accept="image/*,application/pdf" multiple hidden></label><br><small>Фото автоматично зменшуються до 2000 px і стискаються.</small></div>
+          <div class="up-progress hidden" id="up-progress"></div>
+          <button class="btn hidden" type="submit" id="up-submit">Завантажити</button>
         </form>
       </div>
       <div class="media-filters">
         <button type="button" class="btn secondary" data-filter="photos">Усі фото</button>
         <button type="button" class="btn secondary" data-filter="gallery">Галерея</button>
+        <button type="button" class="btn secondary" data-filter="nogallery">Поза галереєю</button>
         <button type="button" class="btn secondary" data-filter="teachers">Вчителі</button>
         <button type="button" class="btn secondary" data-filter="docs">Документи PDF</button>
-        <input type="search" id="media-q" placeholder="Пошук за назвою…" style="min-width:180px;flex:1">
+        <input type="search" id="media-q" placeholder="Пошук за назвою або шляхом…" style="min-width:180px;flex:1">
       </div>
-      <p class="muted">Натисніть «Приміряти рамку», щоб обрати рвані краї / рамку перед публікацією.</p>
+      <div class="media-bulk hidden" id="media-bulk">
+        <span id="media-selected">Обрано: 0</span>
+        <button type="button" class="btn small" data-bulk="gallery">+ У галерею</button>
+        <button type="button" class="btn secondary small" data-bulk="ungallery">− З галереї</button>
+        <button type="button" class="btn secondary small" data-bulk="frame-gallery">Рамка «галерея»</button>
+        <button type="button" class="btn danger small" data-bulk="delete">Видалити</button>
+        <button type="button" class="btn ghost small" data-bulk="clear">Зняти вибір</button>
+      </div>
+      <p class="muted small-hint">Позначте файли для масових дій. Кнопка «Рамка» — обрізка та рвані краї.</p>
       <div class="grid media-grid" id="media-grid"></div>
+      <div class="media-more"><button type="button" class="btn secondary hidden" id="media-more">Показати ще</button></div>
       <div id="frame-studio" class="frame-studio hidden" aria-hidden="true"></div>`;
 
     function openFrameStudio(item) {
@@ -535,7 +620,9 @@
             ? photos.filter((m) => m.gallery)
             : filter === 'teachers'
               ? photos.filter((m) => m.teacher)
-              : photos;
+              : filter === 'nogallery'
+                ? photos.filter((m) => !m.gallery)
+                : photos;
       const q = query.trim().toLowerCase();
       if (q) {
         list = list.filter(
@@ -549,14 +636,16 @@
     }
 
     function paint() {
-      const list = filtered();
-      $('#media-count', root).textContent = `(${list.length})`;
+      const full = filtered();
+      const list = full.slice(0, shown);
+      $('#media-count', root).textContent = `(${full.length})`;
       $$('[data-filter]', root).forEach((b) => {
         b.classList.toggle('active-filter', b.dataset.filter === filter);
       });
       const grid = $('#media-grid', root);
       if (!list.length) {
         grid.innerHTML = '<p class="muted">Нічого не знайдено</p>';
+        const mb = $('#media-more', root); if (mb) mb.classList.add('hidden');
         return;
       }
       grid.innerHTML = list
@@ -564,6 +653,7 @@
           const src = mediaUrl(m.url);
           const isDoc = filter === 'docs' || m.document;
           return `<article class="card media-card" data-id="${escapeHtml(m.id)}">
+            <label class="media-pick" title="Обрати для дій"><input type="checkbox" data-select="${escapeHtml(m.id)}" ${selected.has(m.id) ? 'checked' : ''}></label>
             ${
               isDoc
                 ? `<div class="media-thumb media-thumb--doc">PDF</div>`
@@ -572,22 +662,24 @@
                       onerror="this.closest('.media-thumb').classList.add('is-broken')">
                   </a>`
             }
-            <h3 title="${escapeHtml(m.title || '')}">${escapeHtml(m.title || 'Без назви')}</h3>
-            <div class="meta">
-              ${m.childrenOnPhoto ? '<span class="badge warn">діти</span> ' : ''}
-              ${m.gallery ? '<span class="badge pub">галерея</span> ' : ''}
-              ${m.teacher ? '<span class="badge">вчитель</span> ' : ''}
-              ${m.document ? '<span class="badge">PDF</span> ' : ''}
-              ${!isDoc && m.frame ? `<span class="badge">${escapeHtml(m.frame)}</span> ` : ''}
+            <div class="media-card-body">
+              <h3 title="${escapeHtml(m.title || '')}">${escapeHtml(m.title || 'Без назви')}</h3>
+              <div class="meta">
+                ${m.childrenOnPhoto ? '<span class="badge warn">діти</span>' : ''}
+                ${m.gallery ? '<span class="badge pub">галерея</span>' : ''}
+                ${m.teacher ? '<span class="badge">вчитель</span>' : ''}
+                ${m.document ? '<span class="badge">PDF</span>' : ''}
+                ${!isDoc && m.frame && m.frame !== 'gallery' ? `<span class="badge">${escapeHtml(m.frame)}</span>` : ''}
+              </div>
             </div>
-            <div class="actions">
+            <div class="media-card-actions">
               ${
                 !isDoc
-                  ? `<button class="btn" data-frame-studio="${escapeHtml(m.id)}">Приміряти рамку</button>
-                     <button class="btn secondary" data-toggle-gal="${escapeHtml(m.id)}">${m.gallery ? 'Прибрати з галереї' : 'В галерею'}</button>`
-                  : `<a class="btn secondary" href="${escapeHtml(src)}" target="_blank" rel="noopener">Відкрити</a>`
+                  ? `<button class="mc-act" data-frame-studio="${escapeHtml(m.id)}" title="Рамка й обрізка фото">◱<span>Рамка</span></button>
+                     <button class="mc-act" data-toggle-gal="${escapeHtml(m.id)}" title="${m.gallery ? 'Прибрати з галереї' : 'Додати в галерею'}">${m.gallery ? '◉' : '○'}<span>Галерея</span></button>`
+                  : `<a class="mc-act" href="${escapeHtml(src)}" target="_blank" rel="noopener" title="Відкрити файл">↗<span>Відкрити</span></a>`
               }
-              <button class="btn danger" data-del="${escapeHtml(m.id)}">Видалити</button>
+              <button class="mc-act danger" data-del="${escapeHtml(m.id)}" title="Видалити (можна відновити з кошика)">🗑<span>Видалити</span></button>
             </div>
           </article>`;
         })
@@ -613,7 +705,7 @@
       });
       $$('[data-del]', grid).forEach((b) => {
         b.onclick = async () => {
-          if (!confirm('Видалити з каталогу?')) return;
+          if (!confirm('Видалити з каталогу? Запис можна відновити з кошика.')) return;
           await api(`/api/admin/media/${b.dataset.del}`, { method: 'DELETE' });
           const idx = items.findIndex((x) => x.id === b.dataset.del);
           if (idx >= 0) items.splice(idx, 1);
@@ -621,32 +713,106 @@
           paint();
         };
       });
+      $$('[data-select]', grid).forEach((cb) => {
+        cb.onchange = () => {
+          if (cb.checked) selected.add(cb.dataset.select); else selected.delete(cb.dataset.select);
+          syncBulk();
+        };
+      });
+      $$('.media-card', grid).forEach((card) => {
+        card.addEventListener('click', (ev) => {
+          if (ev.target.closest('button, a, input, label')) return;
+          const cb = $('[data-select]', card);
+          if (!cb) return;
+          cb.checked = !cb.checked;
+          if (cb.checked) selected.add(cb.dataset.select); else selected.delete(cb.dataset.select);
+          syncBulk();
+        });
+      });
+      syncBulk();
+      const moreBtn = $('#media-more', root);
+      if (moreBtn) {
+        const hasMore = full.length > shown;
+        moreBtn.classList.toggle('hidden', !hasMore);
+        moreBtn.textContent = 'Показати ще ' + Math.min(60, full.length - shown);
+        moreBtn.onclick = () => { shown += 60; paint(); };
+      }
     }
 
     $$('[data-filter]', root).forEach((b) => {
       b.onclick = () => {
         filter = b.dataset.filter;
+        shown = 60;
         paint();
       };
     });
     $('#media-q', root).oninput = (e) => {
       query = e.target.value || '';
+      shown = 60;
       paint();
     };
 
-    $('#up-form', root).onsubmit = async (ev) => {
-      ev.preventDefault();
-      const fd = new FormData();
-      const file = $('#up-file', root).files[0];
-      if (!file) return;
-      fd.append('file', file);
-      fd.append('title', $('#up-title', root).value || file.name);
-      fd.append('childrenOnPhoto', $('#up-kids', root).checked ? 'true' : 'false');
-      fd.append('gallery', $('#up-gal', root).checked ? 'true' : 'false');
-      await api('/api/admin/media/upload', { method: 'POST', body: fd });
-      toast('Завантажено');
-      render();
+    $('#media-bulk', root).onclick = async (ev) => {
+      const b = ev.target.closest('[data-bulk]');
+      if (!b) return;
+      const act = b.dataset.bulk;
+      if (act === 'clear') { selected.clear(); paint(); return; }
+      const ids = [...selected];
+      if (!ids.length) return;
+      if (act === 'delete') {
+        if (!confirm('Видалити ' + ids.length + ' файл(ів) з каталогу? Самі файли на диску залишаться.')) return;
+        for (const id of ids) {
+          try { await api('/api/admin/media/' + id, { method: 'DELETE' }); const i = items.findIndex((x) => x.id === id); if (i >= 0) items.splice(i, 1); } catch (err) { toast(err.message); }
+        }
+        selected.clear(); toast('Видалено'); paint(); return;
+      }
+      const patch = act === 'gallery' ? { gallery: true } : act === 'ungallery' ? { gallery: false } : act === 'frame-gallery' ? { frame: 'gallery' } : null;
+      if (!patch) return;
+      let done = 0;
+      for (const id of ids) {
+        const it = items.find((x) => x.id === id);
+        if (!it) continue;
+        try { await api('/api/admin/media/' + id, { method: 'PUT', body: { ...patch } }); Object.assign(it, patch); done++; } catch (err) { toast(err.message); }
+      }
+      toast('Оновлено: ' + done);
+      if (act === 'ungallery') selected.clear();
+      paint();
     };
+
+    /* Завантаження: панель + кілька файлів одразу */
+    const panel = $('#up-panel', root);
+    const openBtn = $('#up-open', root);
+    if (openBtn) openBtn.onclick = () => { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) $('#up-file', root).click(); };
+
+    const uploadFiles = async (files) => {
+      const list = [...files].filter(Boolean);
+      if (!list.length) return;
+      const prog = $('#up-progress', root);
+      prog.classList.remove('hidden');
+      let ok = 0;
+      for (const file of list) {
+        prog.textContent = 'Завантаження ' + (ok + 1) + ' з ' + list.length + ': ' + file.name;
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('title', file.name.replace(/\.[^.]+$/, ''));
+        fd.append('childrenOnPhoto', $('#up-kids', root).checked ? 'true' : 'false');
+        fd.append('gallery', $('#up-gal', root).checked ? 'true' : 'false');
+        try { await api('/api/admin/media/upload', { method: 'POST', body: fd }); ok++; }
+        catch (err) { toast(file.name + ': ' + err.message); }
+      }
+      prog.textContent = 'Готово: ' + ok + ' з ' + list.length;
+      toast(ok ? 'Завантажено: ' + ok : 'Нічого не завантажено');
+      setTimeout(() => render(), 600);
+    };
+
+    $('#up-file', root).onchange = (ev) => uploadFiles(ev.target.files);
+    const drop = $('#up-drop', root);
+    if (drop) {
+      drop.addEventListener('dragover', (ev) => { ev.preventDefault(); drop.classList.add('drag'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+      drop.addEventListener('drop', (ev) => { ev.preventDefault(); drop.classList.remove('drag'); if (ev.dataTransfer.files.length) uploadFiles(ev.dataTransfer.files); });
+    }
+    if ($('#up-form', root)) $('#up-form', root).onsubmit = (ev) => ev.preventDefault();
 
     paint();
   }
@@ -821,14 +987,20 @@
   async function renderStaff(root) {
     const { items } = await api('/api/admin/staff');
     root.innerHTML = `
-      <div class="toolbar"><h2>Педагоги</h2><button class="btn" id="st-new">+ Додати педагога</button></div>
-      <p class="muted">Показуються на сторінці <a href="/p/pedahohy" target="_blank">/p/pedahohy</a>. Фото — URL з медіатеки.</p>
+      <div class="toolbar"><h2>Педагоги <span class="muted">(${items.length})</span></h2><div class="x-actions" style="margin:0">
+        <a class="btn ghost small" href="/p/pedahohy/" target="_blank" rel="noopener">На сайті ↗</a>
+        <button class="btn" id="st-new">+ Додати педагога</button></div></div>
+      <p class="muted">Порядок змінюйте перетягуванням рядків (☰). Фото — з медіатеки або завантажте нове.</p>
+      <input class="x-search" id="st-q" placeholder="Пошук за ім’ям або посадою…">
       <div id="st-editor" class="editor panel hidden"></div>
-      <table class="table"><thead><tr><th>Фото</th><th>Ім’я</th><th>Посада</th><th>Кваліфікація</th><th>Порядок</th><th></th></tr></thead>
-      <tbody>${items.map((s) => `<tr>
-        <td>${s.photo ? `<img src="${escapeHtml(mediaUrl(s.photo))}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:6px">` : ''}</td>
-        <td>${escapeHtml(s.name)}${s.visible === false ? ' <span class="badge">приховано</span>' : ''}</td><td>${escapeHtml(s.role)}</td><td>${escapeHtml(s.qualification)}</td><td>${s.order || 0}</td>
-        <td><button class="btn secondary" data-edit="${s.id}">Редаг.</button> <button class="btn danger" data-del="${s.id}">×</button></td></tr>`).join('')}</tbody></table>`;
+      <table class="table st-table"><thead><tr><th></th><th>Фото</th><th>Ім’я</th><th>Посада</th><th>Порядок</th><th></th></tr></thead>
+      <tbody id="st-body">${items.map((s, i) => `<tr draggable="true" data-id="${s.id}" data-text="${escapeHtml((s.name + ' ' + s.role + ' ' + s.qualification).toLowerCase())}">
+        <td class="st-handle">☰</td>
+        <td>${s.photo ? `<a href="${escapeHtml(mediaUrl(s.photo))}" target="_blank" rel="noopener"><img src="${escapeHtml(mediaUrl(s.photo))}" alt="" class="st-photo"></a>` : '<span class="st-nophoto">без фото</span>'}</td>
+        <td><b>${escapeHtml(s.name)}</b>${s.visible === false ? ' <span class="badge draft">приховано</span>' : ''}</td>
+        <td>${escapeHtml(s.role)}<br><small class="muted">${escapeHtml(s.qualification || '')}</small></td>
+        <td>${s.order || 0}</td>
+        <td class="st-actions"><button class="btn secondary small" data-edit="${s.id}">Редагувати</button> <button class="btn danger small" data-del="${s.id}" title="Можна відновити з кошика">×</button></td></tr>`).join('')}</tbody></table>`;
     const open = (s) => {
       const ed = $('#st-editor', root); ed.classList.remove('hidden');
       ed.innerHTML = `<h3>${s ? 'Редагувати' : 'Новий педагог'}</h3>
@@ -851,10 +1023,53 @@
         const body = { name: $('#s-name', ed).value.trim(), role: $('#s-role', ed).value.trim(), qualification: $('#s-qual', ed).value.trim(),
           photo: $('#s-photo', ed).value.trim(), order: Number($('#s-order', ed).value) || 0, visible: $('#s-vis', ed).checked };
         await api(s ? `/api/admin/staff/${s.id}` : '/api/admin/staff', { method: s ? 'PUT' : 'POST', body });
+        if (window.StupeniDirty) window.StupeniDirty.clear();
         toast('Збережено'); render();
       };
     };
     $('#st-new', root).onclick = () => open(null);
+    /* Живий пошук у списку педагогів */
+    const stQ = $('#st-q', root);
+    if (stQ) {
+      stQ.oninput = () => {
+        const q = stQ.value.trim().toLowerCase();
+        $$('#st-body tr', root).forEach((tr) => {
+          tr.style.display = !q || (tr.dataset.text || '').includes(q) ? '' : 'none';
+        });
+      };
+    }
+
+    /* Перетягування для зміни порядку */
+    const body = $('#st-body', root);
+    if (body) {
+      let drag = null;
+      body.addEventListener('dragstart', (ev) => { drag = ev.target.closest('tr'); if (drag) drag.classList.add('dragging'); });
+      body.addEventListener('dragend', () => { if (drag) drag.classList.remove('dragging'); drag = null; });
+      body.addEventListener('dragover', (ev) => {
+        ev.preventDefault();
+        if (!drag) return;
+        const over = ev.target.closest('tr');
+        if (!over || over === drag) return;
+        const r = over.getBoundingClientRect();
+        body.insertBefore(drag, ev.clientY > r.top + r.height / 2 ? over.nextSibling : over);
+      });
+      body.addEventListener('drop', async () => {
+        const order = $('#st-body tr', root).map((tr) => tr.dataset.id);
+        try {
+          for (let i = 0; i < order.length; i++) {
+            const it = items.find((x) => x.id === order[i]);
+            const num = (i + 1) * 10;
+            if (!it || it.order === num) continue;
+            await api('/api/admin/staff/' + it.id, { method: 'PUT', body: { ...it, order: num } });
+          }
+          toast('Порядок збережено');
+          render();
+        } catch (e) { toast(e.message); }
+      });
+    }
+
+    const fSt = window.StupeniAdmin.takeFocus('staff');
+    if (fSt && fSt.id) { const hit = items.find((x) => x.id === fSt.id); if (hit) setTimeout(() => open(hit), 0); }
     $$('[data-edit]', root).forEach((b) => { b.onclick = () => open(items.find((x) => x.id === b.dataset.edit)); });
     $$('[data-del]', root).forEach((b) => { b.onclick = async () => { if (!confirm('Видалити?')) return; await api(`/api/admin/staff/${b.dataset.del}`, { method: 'DELETE' }); render(); }; });
   }
@@ -878,23 +1093,130 @@
     $$('[data-del]', root).forEach((b) => { b.onclick = async () => { if (!confirm('Видалити запис?')) return; await api(`/api/admin/${kind}/${b.dataset.del}`, { method: 'DELETE' }); render(); }; });
   }
 
-  /* ——— Навігація ——— */
+  /* ——— Навігація (візуальний редактор) ——— */
   async function renderNav(root) {
     const data = await api('/api/admin/nav');
-    root.innerHTML = `
-      <div class="toolbar"><h2>Навігація</h2>
-        <button class="btn" id="nav-save">Зберегти меню</button>
-      </div>
-      <p class="muted">JSON меню (left / right). Змініть visible, label, href або порядок.</p>
-      <textarea id="nav-json" style="min-height:420px;font-family:ui-monospace,monospace">${escapeHtml(JSON.stringify(data, null, 2))}</textarea>`;
+    let model = { left: JSON.parse(JSON.stringify(data.left || [])), right: JSON.parse(JSON.stringify(data.right || [])) };
+    const SIDES = [['left', 'Ліве меню'], ['right', 'Праве меню (іконки)']];
+
+    root.innerHTML =
+      '<div class="toolbar"><h2>Навігація</h2><div class="x-actions" style="margin:0">' +
+        '<a class="btn ghost small" href="/" target="_blank" rel="noopener">На сайті ↗</a>' +
+        '<button class="btn" id="nav-save">Зберегти меню</button>' +
+      '</div></div>' +
+      '<p class="muted">Перетягніть пункти, щоб змінити порядок. Зніміть галочку «Видно», щоб приховати пункт зі сайту. Дочірні пункти підменю розгортаються стрілкою.</p>' +
+      '<div id="nav-editor" class="nav-editor"></div>';
+
+    const fmtRow = (side, i, item, depth) => {
+      const kids = item.children || [];
+      const hasKids = kids.length > 0;
+      return '<div class="nav-row' + (depth ? ' depth' : '') + '" draggable="true" data-side="' + side + '" data-i="' + i + '">' +
+        '<span class="x-handle nav-drag" title="Перетягнути">☰</span>' +
+        '<button type="button" class="nav-caret' + (hasKids ? '' : ' empty') + '" data-toggle="' + side + ':' + i + '" title="Дочірні пункти">' + (hasKids ? '▾' : '·') + '</button>' +
+        '<input class="nav-label-i" value="' + escapeHtml(item.label || '') + '" placeholder="Назва пункту" />' +
+        '<input class="nav-href-i" value="' + escapeHtml(item.href || '') + '" placeholder="/адреса або https://" />' +
+        '<label class="check nav-vis"><input type="checkbox" class="nav-vis-i" ' + (item.visible !== false ? 'checked' : '') + '> видно</label>' +
+        '<button type="button" class="btn ghost small nav-del" title="Прибрати">×</button>' +
+        '<button type="button" class="btn secondary small nav-edit" title="Редагувати дочірні">Дочірні' + (hasKids ? ' (' + kids.length + ')' : '') + '</button>' +
+      '</div>';
+    };
+
+    const draw = (open = {}) => {
+      const box = $('#nav-editor', root);
+      box.innerHTML = SIDES.map(([side, label]) =>
+        '<div class="nav-side"><div class="nav-side-head"><h3>' + escapeHtml(label) + '</h3>' +
+          '<button class="btn secondary small" data-add="' + side + '">+ пункт</button></div>' +
+          '<div class="nav-list" data-list="' + side + '">' +
+            (model[side] || []).map((it, i) => fmtRow(side, i, it, false)).join('') +
+          '</div></div>'
+      ).join('');
+
+      // reorder (DnD)
+      $$('.nav-list', box).forEach((list) => {
+        const side = list.dataset.list;
+        list.addEventListener('dragstart', (ev) => { const r = ev.target.closest('.nav-row'); if (r) r.classList.add('dragging'); });
+        list.addEventListener('dragend', (ev) => { const r = ev.target.closest('.nav-row'); if (r) r.classList.remove('dragging'); });
+        list.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+          const dragging = $('.nav-row.dragging', list);
+          if (!dragging) return;
+          const over = ev.target.closest('.nav-row');
+          if (!over || over === dragging) return;
+          const kids = $$('.nav-row', list);
+          const from = kids.indexOf(dragging), to = kids.indexOf(over);
+          if (from < 0 || to < 0) return;
+          const arr = model[side];
+          const [moved] = arr.splice(from, 1);
+          arr.splice(to, 0, moved);
+          draw();
+        });
+      });
+
+      // edit label/href/visible
+      $$('.nav-row', box).forEach((row) => {
+        const side = row.dataset.side, i = Number(row.dataset.i);
+        const sync = () => {
+          const item = model[side][i];
+          item.label = $('.nav-label-i', row).value;
+          item.href = $('.nav-href-i', row).value;
+          item.visible = $('.nav-vis-i', row).checked;
+        };
+        ['.nav-label-i', '.nav-href-i'].forEach((sel) => { $(sel, row).addEventListener('input', sync); });
+        $('.nav-vis-i', row).addEventListener('change', sync);
+        $('.nav-del', row).onclick = () => { if (!confirm('Прибрати пункт «' + (model[side][i].label || '') + '»?')) return; model[side].splice(i, 1); draw(); };
+        $('.nav-edit', row).onclick = () => editChildren(side, i);
+      });
+
+      $$('[data-add]', box).forEach((b) => {
+        b.onclick = () => { model[b.dataset.add].push({ id: 'nav-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), label: '', href: '#', visible: true, children: [] }); draw(); };
+      });
+    };
+
+    function editChildren(side, i) {
+      const parent = model[side][i];
+      parent.children = parent.children || [];
+      const ov = document.createElement('div');
+      ov.className = 'x-modal';
+      ov.innerHTML = '<div class="x-modal-box">' +
+        '<div class="toolbar"><h3>Пункти підменю «' + escapeHtml(parent.label || '') + '»</h3><button class="btn secondary" data-x type="button">Готово</button></div>' +
+        '<div class="nav-child-list"></div>' +
+        '<button class="btn secondary small" data-addchild type="button">+ додати пункт</button></div>';
+      document.body.appendChild(ov);
+      const box = $('.nav-child-list', ov);
+      const paint = () => {
+        box.innerHTML = parent.children.map((c, ci) =>
+          '<div class="nav-row depth" data-ci="' + ci + '">' +
+            '<button type="button" class="btn ghost small" data-up title="Вище">↑</button>' +
+            '<button type="button" class="btn ghost small" data-down title="Нижче">↓</button>' +
+            '<input class="nav-label-i" value="' + escapeHtml(c.label || '') + '" placeholder="Назва">' +
+            '<input class="nav-href-i" value="' + escapeHtml(c.href || '') + '" placeholder="/адреса">' +
+            '<label class="check nav-vis"><input type="checkbox" class="nav-vis-i"' + (c.visible !== false ? ' checked' : '') + '> видно</label>' +
+            '<button type="button" class="btn danger small" data-del>×</button>' +
+          '</div>'
+        ).join('') || '<p class="muted">Ще немає дочірніх пунктів</p>';
+        $$('.nav-row', box).forEach((row) => {
+          const ci = Number(row.dataset.ci);
+          const sync = () => { parent.children[ci].label = $('.nav-label-i', row).value; parent.children[ci].href = $('.nav-href-i', row).value; parent.children[ci].visible = $('.nav-vis-i', row).checked; };
+          $('.nav-label-i', row).addEventListener('input', sync);
+          $('.nav-href-i', row).addEventListener('input', sync);
+          $('.nav-vis-i', row).addEventListener('change', sync);
+          $('[data-up]', row).onclick = () => { if (ci > 0) { const t = parent.children[ci - 1]; parent.children[ci - 1] = parent.children[ci]; parent.children[ci] = t; paint(); } };
+          $('[data-down]', row).onclick = () => { if (ci < parent.children.length - 1) { const t = parent.children[ci + 1]; parent.children[ci + 1] = parent.children[ci]; parent.children[ci] = t; paint(); } };
+          $('[data-del]', row).onclick = () => { parent.children.splice(ci, 1); paint(); };
+        });
+      };
+      paint();
+      $('[data-addchild]', ov).onclick = () => { parent.children.push({ id: 'nav-' + Date.now(), label: '', href: '#', visible: true }); paint(); };
+      $('[data-x]', ov).onclick = () => { ov.remove(); draw(); };
+    }
+
+    draw();
     $('#nav-save', root).onclick = async () => {
       try {
-        const parsed = JSON.parse($('#nav-json', root).value);
-        await api('/api/admin/nav', { method: 'PUT', body: parsed });
+        await api('/api/admin/nav', { method: 'PUT', body: model });
         toast('Меню збережено');
-      } catch (e) {
-        alert('Невірний JSON: ' + e.message);
-      }
+        window.StupeniAdmin.refreshCounts();
+      } catch (e) { toast(e.message); }
     };
   }
 
@@ -920,6 +1242,58 @@
       });
       toast('Збережено');
     };
+  }
+
+  /* ——— Кошик (відновлення видаленого) ——— */
+  async function renderTrash(root) {
+    const { items } = await api('/api/admin/overview/trash');
+    const rel = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const min = Math.round((Date.now() - d.getTime()) / 60000);
+      if (min < 1) return 'щойно';
+      if (min < 60) return min + ' хв тому';
+      const h = Math.round(min / 60);
+      if (h < 24) return h + ' год тому';
+      return d.toLocaleString('uk-UA');
+    };
+    root.innerHTML =
+      '<div class="toolbar"><h2>Кошик</h2><button class="btn ghost small" id="trash-refresh" type="button">Оновити</button></div>' +
+      '<p class="muted">Видалені записи зберігаються тут до 200 останніх — їх можна відновити. Файли на диску не видаляються.</p>' +
+      '<div class="x-trash-list">' +
+        (items.length
+          ? items.map((t) =>
+              '<div class="x-trash-row" data-id="' + escapeHtml(t.id) + '">' +
+                '<span class="x-trash-kind">' + escapeHtml(t.kind || 'Запис') + '</span>' +
+                '<span class="x-trash-title">' + escapeHtml((t.item && (t.item.title || t.item.name || t.item.url)) || '—') + '</span>' +
+                '<span class="x-trash-time">' + escapeHtml(rel(t.deletedAt)) + '</span>' +
+                '<button class="btn small" data-restore type="button">Відновити</button>' +
+                '<button class="btn danger small" data-purge type="button" title="Прибрати з кошика назавжди">×</button>' +
+              '</div>'
+            ).join('')
+          : '<p class="muted">Кошик порожній.</p>') +
+      '</div>';
+    $$('[data-restore]', root).forEach((b) => {
+      b.onclick = async () => {
+        const row = b.closest('.x-trash-row');
+        try {
+          const r = await api('/api/admin/overview/trash/restore', { method: 'POST', body: { id: row.dataset.id } });
+          toast('Відновлено у ' + r.collection);
+          renderTrash(root);
+          window.StupeniAdmin.refreshCounts();
+        } catch (e) { toast(e.message); }
+      };
+    });
+    $$('[data-purge]', root).forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm('Прибрати запис із кошика назавжди?')) return;
+        const row = b.closest('.x-trash-row');
+        try { await api('/api/admin/overview/trash/' + encodeURIComponent(row.dataset.id), { method: 'DELETE' }); toast('Прибрано'); renderTrash(root); }
+        catch (e) { toast(e.message); }
+      };
+    });
+    const rf = $('#trash-refresh', root);
+    if (rf) rf.onclick = () => renderTrash(root);
   }
 
   /* ——— Пароль ——— */
@@ -1057,7 +1431,116 @@
 
   $('#logout-btn').onclick = () => logout(true);
 
+  /* ——— Глобальний пошук по контенту (Ctrl+K) ——— */
+  const KIND_ICON = { page: '▢', news: '✎', staff: '☺', media: '▩', book: '▥', document: '▤', material: '◉', club: '✦', event: '▤', school: '◍' };
+  const KIND_LABEL = { page: 'Сторінка', news: 'Новина', staff: 'Педагог', media: 'Медіа', book: 'Книга', document: 'Документ', material: 'Матеріал', club: 'Гурток', event: 'Подія', school: 'Школа' };
+
+  function initSearch() {
+    const input = $('#global-search');
+    const box = $('#search-results');
+    if (!input || !box) return;
+    let timer = null;
+    let seq = 0;
+
+    const close = () => { box.classList.add('hidden'); box.innerHTML = ''; };
+    const open = () => box.classList.remove('hidden');
+
+    const draw = (items, q) => {
+      if (!items.length) {
+        box.innerHTML = '<div class="sr-empty">Нічого не знайдено за «' + escapeHtml(q) + '»</div>';
+        open();
+        return;
+      }
+      box.innerHTML = items
+        .map((it) =>
+          '<button type="button" class="sr-item" data-tab="' + it.tab + '"' + (it.id ? ' data-id="' + escapeHtml(it.id) + '"' : '') + (it.path ? ' data-path="' + escapeHtml(it.path) + '"' : '') + '>' +
+            '<span class="sr-ico">' + (KIND_ICON[it.kind] || '•') + '</span>' +
+            '<span class="sr-body"><b>' + escapeHtml(it.title || '') + '</b><small>' + escapeHtml(KIND_LABEL[it.kind] || it.kind) + (it.subtitle && it.subtitle !== it.title ? ' · ' + escapeHtml(it.subtitle) : '') + '</small></span>' +
+          '</button>'
+        )
+        .join('');
+      open();
+    };
+
+    const run = async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { close(); return; }
+      const my = ++seq;
+      try {
+        const { items } = await api('/api/admin/overview/search?q=' + encodeURIComponent(q));
+        if (my !== seq) return;
+        draw(items || [], q);
+      } catch (err) {
+        if (my === seq) { box.innerHTML = '<div class="sr-empty">Помилка пошуку</div>'; open(); }
+      }
+    };
+
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 220); });
+    input.addEventListener('focus', () => { if (input.value.trim().length >= 2) run(); });
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { input.value = ''; close(); input.blur(); }
+      if (ev.key === 'Enter') { const first = $('.sr-item', box); if (first) first.click(); }
+    });
+    box.onclick = (ev) => {
+      const b = ev.target.closest('.sr-item');
+      if (!b) return;
+      const focus = b.dataset.path ? { path: b.dataset.path } : (b.dataset.id ? { id: b.dataset.id } : null);
+      input.value = '';
+      close();
+      go(b.dataset.tab, focus);
+    };
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('.side-search')) close();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        input.focus();
+        input.select();
+      }
+    });
+  }
+
+  /* ——— Хлібні крихти та посилання «На сайті» ——— */
+  const TAB_PATH = {
+    editor: '/', banners: '/', news: '/news/', events: '/', rhythm: '/', media: '/', documents: '/about-us/dokumenty/',
+    books: '/about-us/methodical-materials/', clubs: '/about-us/hurtky/', schools: '/about-us/shkoly-svitu/',
+    screens: '/about-us/ekrany-gadzhety-navchannya/', staff: '/p/pedahohy/', nav: '/', pages: '/', settings: '/',
+  };
+
+  /* ——— Мобільне меню ——— */
+  function initMobileNav() {
+    const btn = $('#nav-toggle');
+    const sidebar = $('.sidebar');
+    if (!btn || !sidebar) return;
+    btn.onclick = () => {
+      const open = sidebar.classList.toggle('nav-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.textContent = open ? '✕' : '☰';
+    };
+    const close = () => { sidebar.classList.remove('nav-open'); btn.setAttribute('aria-expanded', 'false'); btn.textContent = '☰'; };
+    sidebar.addEventListener('click', (ev) => { if (window.innerWidth <= 760 && ev.target.closest('.nav-btn')) setTimeout(close, 60); });
+    window.addEventListener('resize', () => { if (window.innerWidth > 760) close(); });
+  }
+
+  function updateCrumbs() {
+    const tab = TABS.find((t) => t.id === state.tab);
+    const group = tab ? GROUPS.find((g) => g.id === tab.group) : null;
+    const crumbs = $('#crumbs');
+    if (crumbs) {
+      crumbs.innerHTML = (group ? '<span>' + escapeHtml(group.label) + '</span><i>/</i>' : '') + '<b>' + escapeHtml(tab ? tab.label : '') + '</b>';
+    }
+    const link = $('#goto-site');
+    if (link) {
+      link.href = TAB_PATH[state.tab] || '/';
+      link.classList.toggle('hidden', !TAB_PATH[state.tab]);
+    }
+  }
+
+
   async function boot() {
+    initSearch();
+    initMobileNav();
     if (!state.token) {
       showLoginView();
       return;

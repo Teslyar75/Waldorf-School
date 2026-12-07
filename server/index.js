@@ -21,6 +21,7 @@ const parentsRoutes = require('./routes/parents');
 const alumniRoutes = require('./routes/alumni');
 const inboxRoutes = require('./routes/inbox');
 const staffRoutes = require('./routes/staff');
+const overviewRoutes = require('./routes/overview');
 const fs = require('fs');
 
 const SITE_URL = (process.env.SITE_URL || 'https://www.waldorf-stupeni.school').replace(/\/$/, '');
@@ -117,7 +118,7 @@ app.get('/api/public/news', (_req, res) => {
   res.json({ items: newsRoutes.publicList() });
 });
 app.get('/api/public/events', (_req, res) => {
-  res.json({ items: eventsRoutes.publicList() });
+  res.json({ items: eventsRoutes.publicList(), rhythm: eventsRoutes.rhythmList() });
 });
 app.get('/api/public/gallery', (_req, res) => {
   res.json({ items: mediaRoutes.publicGallery() });
@@ -148,6 +149,7 @@ admin.use(authMiddleware);
 
 admin.use('/news', requirePermission('news'), newsRoutes.createAdminRouter());
 admin.use('/events', requirePermission('events'), eventsRoutes.createAdminRouter());
+admin.use('/rhythm', requirePermission('events'), eventsRoutes.createRhythmRouter());
 admin.use('/media', requirePermission('media'), mediaRoutes.createAdminRouter());
 admin.use('/pages', requirePermission('pages'), pagesRoutes.createAdminRouter());
 admin.use('/nav', requirePermission('nav'), navRoutes.createAdminRouter());
@@ -173,17 +175,21 @@ admin.use('/users', usersRoutes.createAdminRouter());
 const { createCollection } = require('./routes/collection');
 const contentLayer = require('./content');
 const books = createCollection({ file: 'books.json', fields: { title: 's', original: 's', author: 's', language: 's', description: 's', cover: 's', links: 'links', available: 'bool', price: 's', order: 'number', visible: 'bool' } });
-const documents = createCollection({ file: 'documents.json', fields: { title: 's', section: 's', note: 's', url: 's', order: 'number', visible: 'bool' }, required: ['title', 'url'] });
+const documents = createCollection({ file: 'documents.json', fields: { title: 's', section: 's', note: 's', url: 's', originalUrl: 's', order: 'number', visible: 'bool' }, required: ['title', 'url'] });
 admin.use('/books', requirePermission('pages'), books.createAdminRouter());
 admin.use('/documents', requirePermission('pages'), documents.createAdminRouter());
+admin.use('/screens-learning', requirePermission('pages'), require('./screens-learning').createAdminRouter());
+admin.use('/overview', requirePermission('pages'), overviewRoutes.createAdminRouter());
 admin.use('/content', requirePermission('pages'), contentLayer.createAdminRouter());
 admin.get('/dashboard', (_req, res) => {
   const { readJson } = require('./store'); const n = (f) => ((readJson(f, { items: [] }).items) || []);
   const unread = (f) => n(f).filter((x) => !x.read && x.status !== 'done' && x.status !== 'processed').length;
-  res.json({ counts: { news: n('news.json').length, events: n('events.json').length, media: n('media.json').length, pages: n('pages.json').length, staff: n('staff.json').length, books: n('books.json').length, documents: n('documents.json').length, applications: n('applications.json').length, contact: n('contact-messages.json').length, applicationsNew: unread('applications.json'), contactNew: unread('contact-messages.json') } });
+  let issues = []; try { issues = overviewRoutes.healthChecks(); } catch (e) { issues = []; }
+  res.json({ counts: { news: n('news.json').length, events: n('events.json').length, media: n('media.json').length, pages: n('pages.json').length, staff: n('staff.json').length, books: n('books.json').length, documents: n('documents.json').length, applications: n('applications.json').length, contact: n('contact-messages.json').length, applicationsNew: unread('applications.json'), contactNew: unread('contact-messages.json'), draftNews: n('news.json').filter((x) => x.status === 'draft').length }, issues });
 });
 require('./schools').mount(app, admin, requirePermission);
 require('./clubs').mount(app, admin, requirePermission);
+require('./screens-learning').mount(app);
 app.use('/api/admin', admin);
 
 // Uploads + data

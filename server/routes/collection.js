@@ -36,7 +36,13 @@ function createCollection({ file, fields, required = ['title'] }) {
       if (i < 0) return res.status(404).json({ error: 'Не знайдено' });
       d.items[i] = { id: d.items[i].id, ...pick(q.body || {}, d.items[i]) }; save(d); res.json(d.items[i]);
     });
-    r.delete('/:id', (q, res) => { const d = load(); save({ items: d.items.filter((x) => x.id !== q.params.id) }); res.json({ ok: true }); });
+    r.delete('/:id', (q, res) => {
+      const d = load(); const it = d.items.find((x) => x.id === q.params.id);
+      if (!it) return res.status(404).json({ error: 'Не знайдено' });
+      try { require('../trash').trashPush(String(file).replace(/\.json$/, ''), file, it, q.user); } catch (e) { /* ignore */ }
+      save({ ...d, items: d.items.filter((x) => x.id !== q.params.id) });
+      res.json({ ok: true, restorable: true });
+    });
     return r;
   }
   return { load, publicList, createAdminRouter };

@@ -31,7 +31,9 @@ function createAdminRouter() {
     d.items[i] = { id: d.items[i].id, ...pick(req.body || {}, d.items[i]) }; writeJson(FILE, d); res.json(d.items[i]);
   });
   router.delete('/:id', (req, res) => {
-    const d = load(); writeJson(FILE, { items: d.items.filter((x) => x.id !== req.params.id) }); res.json({ ok: true });
+    const d = load(); const it = d.items.find((x) => x.id === req.params.id);
+    if (it) { try { require('../trash').trashPush('Педагог', FILE, it, req.user); } catch (e) { /* ignore */ } }
+    writeJson(FILE, { items: d.items.filter((x) => x.id !== req.params.id) }); res.json({ ok: true });
   });
   return router;
 }

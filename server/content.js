@@ -24,7 +24,14 @@ function applyBanner(html, urlPath) {
   const b = (loadBn().pages || {})[canonicalPath(urlPath || '/')];
   if (!b || !b.src) return html;
   const pos = b.pos || 'center';
-  return html.replace(BANNER_RE, (_m, a, _old, c) => `${a}background: url('${esc(b.src)}') no-repeat; background-size: cover; background-position: ${esc(pos)};${c}`);
+  // Theme CSS sets background-position with !important (incl. .focus-*), so inline must use !important too.
+  return html.replace(
+    /(<div class=")(banner[^"]*)("[^>]*style=")([^"]*)(")/,
+    (_m, a, cls, mid, _old, c) => {
+      const cleaned = String(cls).replace(/\bfocus-[\w-]+\b/g, '').replace(/\s+/g, ' ').trim();
+      return `${a}${cleaned}${mid}background: url('${esc(b.src)}') no-repeat; background-size: cover !important; background-position: ${esc(pos)} !important;${c}`;
+    }
+  );
 }
 // Меню з ОДНОГО джерела (data/nav.json): підменю всіх пунктів з дітьми перебудовуються на сервері для кожної сторінки.
 function navHref(h) { h = String(h || '').trim(); if (/^(https?:|mailto:|tel:)/.test(h)) return h; h = h.replace(/^(\.\.\/|\.\/)+/, '/'); if (!h.startsWith('/')) h = '/' + h; return h.replace(/index\.html(?=$|#|\?)/, '').replace(/^\/p\/([^/#?]+)$/, '/p/$1/'); }
@@ -78,6 +85,32 @@ function listItems(html) {
   return out;
 }
 
+
+function normMediaUrl(u) {
+  return String(u || '').replace(/\\/g, '/').replace(/^(\.\.\/|\.\/)+/, '/').replace(/\?.*$/, '');
+}
+/** Якщо замінили фото з галереї «Наша школа» — оновити відповідний запис у media.json (cms-bridge читає саме його). */
+function syncGalleryMedia(prevSrc, nextSrc) {
+  if (!prevSrc || !nextSrc) return;
+  try {
+    const media = require('./routes/media');
+    const data = media.load();
+    const prev = normMediaUrl(prevSrc);
+    const next = normMediaUrl(nextSrc);
+    let hit = false;
+    for (const it of data.items || []) {
+      if (!it.gallery) continue;
+      if (normMediaUrl(it.url) !== prev) continue;
+      it.url = next.startsWith('/') ? next : '/' + next.replace(/^\/+/, '');
+      it.updatedAt = new Date().toISOString();
+      hit = true;
+    }
+    if (hit) { if (typeof media.save === 'function') media.save(data); else require('./store').writeJson('media.json', data); }
+  } catch (e) {
+    console.warn('[content] syncGalleryMedia:', e.message);
+  }
+}
+
 function applyOverrides(html, ov) {
   if (!ov || !Object.keys(ov).length) return html;
   const [s, e] = region(html); if (!e) return html;
@@ -86,11 +119,11 @@ function applyOverrides(html, ov) {
     const id = 'e' + n++; const o = ov[id];
     if (!o || o.h !== hash(m0)) return m0;
     if (tag) return `<${tag}${attrs}>${o.html}</${tag}>`;
-    if (bg) return `url('${o.src || bg}')` + (o.pos ? `; background-position: ${o.pos}; background-size: cover` : '');
+    if (bg) return `url('${o.src || bg}')` + (o.pos ? `; background-position: ${o.pos} !important; background-size: cover !important` : '');
     let out = m0;
     if (o.src) out = out.replace(/(data-flickity-lazyload|src)=["'][^"']+["']/, `$1="${esc(o.src)}"`);
     if (o.alt !== undefined) out = /alt="/.test(out) ? out.replace(/alt="[^"]*"/, `alt="${esc(o.alt)}"`) : out.replace(/<img/, `<img alt="${esc(o.alt)}"`);
-    if (o.pos) out = out.replace(/<img/, `<img style="object-position:${esc(o.pos)}"`);
+    if (o.pos) out = out.replace(/<img/, `<img style="object-position:${esc(o.pos)} !important"`);
     return out;
   });
   return html.slice(0, s) + part + html.slice(e);
@@ -144,10 +177,20 @@ function renderDocuments(html, docs) {
     `<div class="school-docs__thumbs" role="tablist" aria-label="Список документів">\n${pdfs.map((d, i) => `<button type="button" class="school-docs__thumb" data-index="${i}" aria-label="${esc(d.title)}"><span class="school-docs__thumb-num">${i + 1}</span><span class="school-docs__thumb-title">${esc(d.title)}</span></button>`).join('\n')}\n</div>`);
   const sections = [];
   for (const d of docs) { const s = d.section || 'Документи'; let g = sections.find((x) => x.name === s); if (!g) sections.push((g = { name: s, items: [] })); g.items.push(d); }
-  const cards = sections.map((g) => `<h2 class="docs-section-title">${esc(g.name)}</h2>
-<div class="cms-docs-grid">${g.items.map((d) => /\.(jpe?g|png|webp)(\?|$)/i.test(d.url)
-    ? `<a class="cms-doc cms-doc--img" href="${esc(d.url)}" target="_blank" rel="noopener"><img src="${esc(d.url)}" alt="${esc(d.title)}" loading="lazy"><span class="cms-doc-title">${esc(d.title)}</span><span class="cms-doc-open">Відкрити повний розмір →</span></a>`
-    : `<a class="cms-doc" href="${esc(d.url)}" target="_blank" rel="noopener"><span class="cms-doc-icon">PDF</span><span class="cms-doc-title">${esc(d.title)}</span>${d.note ? `<span class="muted">${esc(d.note)}</span>` : ''}<span class="cms-doc-open">Відкрити / завантажити →</span></a>`).join('\n')}</div>`).join('\n');
+  const cardFor = (d) => {
+    const href = d.url || d.originalUrl || '#';
+    const original = d.originalUrl || (/\.docx?(\?|$)/i.test(d.url || '') ? d.url : '');
+    if (/\.(jpe?g|png|webp)(\?|$)/i.test(d.url || '')) {
+      return '<a class="cms-doc cms-doc--img" href="' + esc(d.url) + '" target="_blank" rel="noopener"><img src="' + esc(d.url) + '" alt="' + esc(d.title) + '" loading="lazy"><span class="cms-doc-title">' + esc(d.title) + '</span><span class="cms-doc-open">Відкрити повний розмір →</span></a>';
+    }
+    const isPdf = /\.pdf(\?|$)/i.test(d.url || '') || /\.pdf(\?|$)/i.test(original || '');
+    const icon = isPdf ? 'PDF' : 'DOC';
+    const openLabel = original && !/\.pdf(\?|$)/i.test(href) ? 'Переглянути / оригінал →' : 'Відкрити / завантажити →';
+    const origLink = original ? '<a class="cms-doc-orig" href="' + esc(original) + '" download>Завантажити оригінал</a>' : '';
+    const blank = /\.html(\?|$)/i.test(href) ? '' : ' target="_blank" rel="noopener"';
+    return '<div class="cms-doc"><a href="' + esc(href) + '"' + blank + '><span class="cms-doc-icon">' + icon + '</span><span class="cms-doc-title">' + esc(d.title) + '</span>' + (d.note ? '<span class="muted">' + esc(d.note) + '</span>' : '') + '<span class="cms-doc-open">' + openLabel + '</span></a>' + origLink + '</div>';
+  };
+  const cards = sections.map((g) => '<h2 class="docs-section-title">' + esc(g.name) + '</h2>\n<div class="cms-docs-grid">' + g.items.map(cardFor).join('\n') + '</div>').join('\n');
   html = html.replace(/<section class="school-docs__cards"[\s\S]*?<\/section>/, () => `<section class="school-docs__cards" aria-label="Документи для перегляду та завантаження">\n${cards}\n</section>`);
   return html;
 }
@@ -210,6 +253,7 @@ function createAdminRouter() {
       if (q.body.src) {
         o.src = String(q.body.src);
         const prevSrc = (d.pages[p][it.id] && d.pages[p][it.id].src) || it.src;
+        syncGalleryMedia(prevSrc, o.src);
         syncRhythmEvent(fs.readFileSync(fp, 'utf8'), prevSrc, o.src, it.src);
       }
       if (q.body.pos) o.pos = String(q.body.pos).replace(/[^0-9.% ]/g, '');

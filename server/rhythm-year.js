@@ -65,12 +65,15 @@ function isInsideRhythmYear(html, imgSrc) {
 
 function renderRhythmSlides() {
   let items = [];
+  let rhythm = [];
   try {
-    items = require('./routes/events').publicList() || [];
+    const events = require('./routes/events');
+    items = events.publicList() || [];
+    rhythm = events.rhythmList() || [];
   } catch {
     items = [];
+    rhythm = [];
   }
-  const rhythm = items.filter((e) => e.showInRhythm !== false && e.type !== 'vacation' && e.type !== 'epoch');
   const list = rhythm.length ? rhythm : items;
   return list
     .map(

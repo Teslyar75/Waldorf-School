@@ -37,6 +37,12 @@
           "visible": true
         },
         {
+          "id": "nav-screens-learning",
+          "label": "Екрани, гаджети і навчання",
+          "href": "/about-us/ekrany-gadzhety-navchannya/",
+          "visible": true
+        },
+        {
           "id": "nav-gallery",
           "label": "Наша школа (фото)",
           "href": "./index.html#gallery",
@@ -44,7 +50,7 @@
         },
         {
           "id": "nav-rules",
-          "label": "Правила школи",
+          "label": "Правила для учнів",
           "href": "./about-us/rules/index.html",
           "visible": true
         },

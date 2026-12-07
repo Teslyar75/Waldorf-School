@@ -22,14 +22,52 @@ function readJson(name, fallback) {
   }
   try {
     return JSON.parse(fs.readFileSync(fp, 'utf8'));
-  } catch {
+  } catch (e) {
+    // Пошкоджений JSON не перезаписуємо — відкладаємо копію для ручного відновлення
+    try {
+      fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      fs.copyFileSync(fp, path.join(BACKUP_DIR, 'CORRUPT-' + name.replace(/[\\/]/g, '__')));
+      console.warn('[store] пошкоджений JSON:', name, e.message);
+    } catch (_) { /* ignore */ }
     return structuredClone(fallback);
   }
 }
 
+const BACKUP_DIR = path.join(DATA_DIR, '_backups');
+const MAX_BACKUPS = 30;
+const BACKUP_MIN_GAP = 5 * 60 * 1000;
+const lastBackup = new Map();
+
+/** Атомарний запис: спочатку тимчасовий файл, потім rename (не залишає обрізаний JSON). */
 function writeJson(name, data) {
   ensureDirs();
-  fs.writeFileSync(filePath(name), JSON.stringify(data, null, 2), 'utf8');
+  const fp = filePath(name);
+  const payload = JSON.stringify(data, null, 2);
+
+  // Резервна копія попередньої версії (не частіше ніж раз на 5 хв на файл)
+  try {
+    if (fs.existsSync(fp)) {
+      const now = Date.now();
+      const prev = lastBackup.get(name) || 0;
+      if (now - prev > BACKUP_MIN_GAP) {
+        fs.mkdirSync(BACKUP_DIR, { recursive: true });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const base = String(name).replace(/[\\/]/g, '__').replace(/\.json$/, '');
+        fs.copyFileSync(fp, path.join(BACKUP_DIR, base + '.' + stamp + '.json'));
+        lastBackup.set(name, now);
+        const mine = fs.readdirSync(BACKUP_DIR).filter((f) => f.startsWith(base + '.')).sort();
+        for (const old of mine.slice(0, Math.max(0, mine.length - MAX_BACKUPS))) {
+          try { fs.unlinkSync(path.join(BACKUP_DIR, old)); } catch (e) { /* ignore */ }
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[store] backup skip:', e.message);
+  }
+
+  const tmp = fp + '.tmp';
+  fs.writeFileSync(tmp, payload, 'utf8');
+  fs.renameSync(tmp, fp);
 }
 
 function slugify(text) {
@@ -51,6 +89,7 @@ function slugify(text) {
 
 module.exports = {
   DATA_DIR,
+  BACKUP_DIR,
   UPLOADS_DIR,
   ensureDirs,
   readJson,

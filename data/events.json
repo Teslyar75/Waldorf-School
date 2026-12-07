@@ -10,11 +10,12 @@
       "description": "Вівторок. Класи 1–11.",
       "grades": "1–11",
       "responsible": "1 клас — Терещенко-Черниш Каріна; 11 клас — Лагунова Тетяна, Ярчевська Руслана",
-      "image": "./wp-content/uploads/2023/12/school-day-rotated.jpg",
+      "image": "/data/uploads/1796440487326-a671cff2.jpg",
       "order": 1,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-12-05T03:14:50.685Z",
+      "rhythmOrder": 0
     },
     {
       "id": "cal-2026-02",
@@ -30,7 +31,8 @@
       "order": 2,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 1
     },
     {
       "id": "cal-2026-03",
@@ -78,7 +80,8 @@
       "order": 5,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 2
     },
     {
       "id": "cal-2026-06",
@@ -94,7 +97,8 @@
       "order": 6,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 3
     },
     {
       "id": "cal-2026-07",
@@ -142,7 +146,8 @@
       "order": 9,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 4
     },
     {
       "id": "cal-2026-10",
@@ -174,7 +179,8 @@
       "order": 11,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 5
     },
     {
       "id": "cal-2026-12",
@@ -190,7 +196,8 @@
       "order": 12,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 6
     },
     {
       "id": "cal-2026-13",
@@ -206,7 +213,8 @@
       "order": 13,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 7
     },
     {
       "id": "cal-2026-14",
@@ -222,7 +230,8 @@
       "order": 14,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 8
     },
     {
       "id": "cal-2026-15",
@@ -238,7 +247,8 @@
       "order": 15,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 9
     },
     {
       "id": "cal-2026-16",
@@ -286,7 +296,8 @@
       "order": 18,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 10
     },
     {
       "id": "cal-2027-19",
@@ -302,7 +313,8 @@
       "order": 19,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 11
     },
     {
       "id": "cal-2027-20",
@@ -366,7 +378,8 @@
       "order": 23,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 12
     },
     {
       "id": "cal-2027-24",
@@ -398,7 +411,8 @@
       "order": 25,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "rhythmOrder": 13
     },
     {
       "id": "cal-2027-26",
@@ -430,7 +444,8 @@
       "order": 27,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T00:00:00.000Z"
+      "updatedAt": "2026-12-05T03:06:40.118Z",
+      "rhythmOrder": 14
     }
   ]
 }

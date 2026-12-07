@@ -1,3 +1,10 @@
 {
-  "pages": {}
+  "pages": {
+    "/school-structure/correctional-treatment-block/": {
+      "src": "/data/uploads/1796386273804-7097ee67.jpg",
+      "pos": "54% 71%",
+      "updatedAt": "2026-12-04T12:23:30.072Z",
+      "by": "admin"
+    }
+  }
 }

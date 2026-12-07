@@ -1,3 +1,256 @@
 {
-  "items": []
+  "items": [
+    {
+      "id": "staff-01",
+      "name": "Лук'янченко Наталія Миколаївна",
+      "role": "директор, засновник, вчитель початкових класів, класний вчитель 8 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/lukyanchenko-nataliya-mykolayivna.jpg",
+      "order": 10,
+      "visible": true
+    },
+    {
+      "id": "staff-02",
+      "name": "Довганюк Ганна Миколаївна",
+      "role": "заступник директора з НВР, засновник, учитель музики",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/dovhanyuk-hanna-mykolayivna.jpg",
+      "order": 20,
+      "visible": true
+    },
+    {
+      "id": "staff-03",
+      "name": "Тесленко Ганна Сергіївна",
+      "role": "методист, вчитель початкових класів, класний вчитель 7 класу",
+      "qualification": "",
+      "photo": "",
+      "order": 30,
+      "visible": true
+    },
+    {
+      "id": "staff-04",
+      "name": "Толкаченко Ганна Олександрівна",
+      "role": "вчитель початкових класів, класний вчитель 6 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/tolkachenko-hanna-oleksandrivna.jpg",
+      "order": 40,
+      "visible": true
+    },
+    {
+      "id": "staff-05",
+      "name": "Кудакова Тетяна Олегівна",
+      "role": "вчитель початкових класів, класний вчитель 5 класу, вчитель англійської мови початкових класів",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/kudakova-tetyana-olehivna.jpg",
+      "order": 50,
+      "visible": true
+    },
+    {
+      "id": "staff-06",
+      "name": "Слюнько Ганна Анатоліївна",
+      "role": "методист, вчитель початкових класів, класний вчитель 4 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/slyunko-hanna-anatoliyivna.jpg",
+      "order": 60,
+      "visible": true
+    },
+    {
+      "id": "staff-07",
+      "name": "Губіна Ірина Сергіївна",
+      "role": "вчитель початкових класів, класний вчитель 3 класу",
+      "qualification": "",
+      "photo": "",
+      "order": 70,
+      "visible": true
+    },
+    {
+      "id": "staff-08",
+      "name": "Швидка Світлана Олександрівна",
+      "role": "вчитель початкових класів, класний вчитель 2 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/shvydka-svitlana-oleksandrivna.jpg",
+      "order": 80,
+      "visible": true
+    },
+    {
+      "id": "staff-09",
+      "name": "Терещенко-Черниш Каріна Петрівна",
+      "role": "вчитель початкових класів, класний вчитель 1 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/tereshchenko-chernysh-karina-petrivna.jpg",
+      "order": 90,
+      "visible": true
+    },
+    {
+      "id": "staff-10",
+      "name": "Жмур Ганна Володимирівна",
+      "role": "вчитель спеціальної освіти, дефектолог",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/zhmur-hanna-volodymyrivna.jpg",
+      "order": 100,
+      "visible": true
+    },
+    {
+      "id": "staff-11",
+      "name": "Слободян Оксана Леонідівна",
+      "role": "психолог, класний вчитель спеціального 6 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/slobodyan-oksana-leonidivna.jpg",
+      "order": 110,
+      "visible": true
+    },
+    {
+      "id": "staff-12",
+      "name": "Лагунова Тетяна Сергіївна",
+      "role": "вчитель математики, куратор 11 класу",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/lahunova-tetyana-serhiyivna.jpg",
+      "order": 120,
+      "visible": true
+    },
+    {
+      "id": "staff-13",
+      "name": "Габович Іван Володимирович",
+      "role": "методист, вчитель фізики, географії, креслення, астрономії",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/habovych-ivan-volodymyrovych.jpg",
+      "order": 130,
+      "visible": true
+    },
+    {
+      "id": "staff-14",
+      "name": "Коваленко Людмила Миколаївна",
+      "role": "вчитель біології та хімії",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/kovalenko-lyudmyla-mykolayivna.jpg",
+      "order": 140,
+      "visible": true
+    },
+    {
+      "id": "staff-15",
+      "name": "Родіонов Іван Володимирович",
+      "role": "учитель фізичної культури та ремесла",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/rodionov-ivan-volodymyrovych.jpg",
+      "order": 150,
+      "visible": true
+    },
+    {
+      "id": "staff-16",
+      "name": "Шарко Ганна Олександрівна",
+      "role": "вчитель англійської та німецької мови",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/sharko-hanna-oleksandrivna.jpg",
+      "order": 160,
+      "visible": true
+    },
+    {
+      "id": "staff-17",
+      "name": "Сидоренко Валерія Валеріївна",
+      "role": "вчитель англійської мови",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/sydorenko-valeriya-valeriyivna.jpg",
+      "order": 170,
+      "visible": true
+    },
+    {
+      "id": "staff-18",
+      "name": "Барабаш Олексій Валерійович",
+      "role": "учитель інформатики",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/barabash-oleksiy-valeriyovych.jpg",
+      "order": 180,
+      "visible": true
+    },
+    {
+      "id": "staff-19",
+      "name": "Семенових Марина Костянтинівна",
+      "role": "вчитель евритмії",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/semenovykh-maryna-kostyantynivna.jpg",
+      "order": 190,
+      "visible": true
+    },
+    {
+      "id": "staff-20",
+      "name": "Нога Ганна Олегівна",
+      "role": "вчитель рукоділля",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/noha-hanna-olehivna.jpg",
+      "order": 200,
+      "visible": true
+    },
+    {
+      "id": "staff-21",
+      "name": "Бурилова Наталія Володимирівна",
+      "role": "вчитель початкових класів, учитель української мови та літератури у класах з дітьми з ООП",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/burylova-nataliya-volodymyrivna.jpg",
+      "order": 210,
+      "visible": true
+    },
+    {
+      "id": "staff-22",
+      "name": "Ярчевська Руслана Миколаївна",
+      "role": "режисер, керівник театрального гуртка",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/yarchevska-ruslana-mykolayivna.jpg",
+      "order": 220,
+      "visible": true
+    },
+    {
+      "id": "staff-23",
+      "name": "Кучерова Людмила Сергіївна",
+      "role": "методист, основний вихователь",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/kucherova-lyudmyla-serhiyivna.jpg",
+      "order": 230,
+      "visible": true
+    },
+    {
+      "id": "staff-24",
+      "name": "Чупрініна Надія Іванівна",
+      "role": "основний вихователь",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/chuprinina-nadiya-ivanivna.jpg",
+      "order": 240,
+      "visible": true
+    },
+    {
+      "id": "staff-25",
+      "name": "Філіпова Інна Станіславівна",
+      "role": "вихователь",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/filipova-inna-stanislavivna.jpg",
+      "order": 250,
+      "visible": true
+    },
+    {
+      "id": "staff-26",
+      "name": "Гуцан Ольга Вікторівна",
+      "role": "вихователь",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/hutsan-olha-viktorivna.jpg",
+      "order": 260,
+      "visible": true
+    },
+    {
+      "id": "staff-27",
+      "name": "Посуховська Оксана Миколаївна",
+      "role": "помічник вихователя",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/posukhovska-oksana-mykolayivna.jpg",
+      "order": 270,
+      "visible": true
+    },
+    {
+      "id": "staff-28",
+      "name": "Штепура Марина Сергіївна",
+      "role": "психолог",
+      "qualification": "",
+      "photo": "/wp-content/uploads/teachers/shtepura-maryna-serhiyivna.jpg",
+      "order": 280,
+      "visible": true
+    }
+  ]
 }

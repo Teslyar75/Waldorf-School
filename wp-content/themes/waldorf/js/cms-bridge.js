@@ -89,9 +89,9 @@
     const wrap = document.querySelector('[data-cms="events"]');
     if (!wrap) return;
     const carousel = wrap.querySelector('.carousel') || wrap;
-    const { items } = await getJson('/api/public/events');
-    const rhythm = (items || []).filter((e) => e.showInRhythm !== false && e.type !== 'vacation' && e.type !== 'epoch');
-    const list = rhythm.length ? rhythm : items || [];
+    const { items, rhythm: fromApi } = await getJson('/api/public/events');
+    const filtered = (items || []).filter((e) => e.showInRhythm !== false && e.type !== 'vacation' && e.type !== 'epoch');
+    const list = (fromApi && fromApi.length) ? fromApi : (filtered.length ? filtered : items || []);
     // Прибрати data-flickity, щоб авто-ініт теми не перезатер нову карусель.
     carousel.removeAttribute('data-flickity');
     destroyFlickity(carousel);
@@ -121,16 +121,22 @@
     if (!carousel) return;
     const { items } = await getJson('/api/public/gallery');
     if (!items || !items.length) return;
+    // Прибрати data-flickity, щоб авто-ініт теми не перезатер нову карусель.
+    carousel.removeAttribute('data-flickity');
     destroyFlickity(carousel);
     carousel.innerHTML = items
       .map((m) => {
         const frame = m.frame || 'gallery';
+        const url = absUrl(m.url);
+        const alt = (m.title || m.caption || 'Наша школа').replace(/"/g, '&quot;');
         return `<div class="carousel-cell cms-frame cms-frame--${frame}">
-        <img class="carousel-cell-image" src="${absUrl(m.url)}" data-flickity-lazyload="${absUrl(m.url)}" alt="${(m.title || '').replace(/"/g, '&quot;')}">
+        <img class="carousel-cell-image" src="${url}" data-flickity-lazyload="${url}" alt="${alt}">
       </div>`;
       })
       .join('');
-    initFlickity(carousel, { fullscreen: true, lazyLoad: 1, wrapAround: true });
+    const startFlk = () => initFlickity(carousel, { fullscreen: true, lazyLoad: 1, wrapAround: true });
+    if (window.Flickity) startFlk();
+    else window.addEventListener('load', startFlk, { once: true });
   }
 
   async function applySettings() {
@@ -156,9 +162,10 @@
     }
   }
 
+  function boot() { setTimeout(run, 0); }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', run);
+    document.addEventListener('DOMContentLoaded', boot);
   } else {
-    run();
+    boot();
   }
 })();

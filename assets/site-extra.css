@@ -142,8 +142,8 @@ main.page .content .cms-hub li { margin: 0; font-size: 0.938vw; }
 /* ---------- Педагоги */
 .staff-card { text-align: center; }
 .staff-card img {
-	width: 10.417vw;
-	height: 10.417vw;
+	width: 14.5vw;
+	height: 14.5vw;
 	object-fit: cover;
 	margin: 0 auto 0.781vw !important;
 	-webkit-mask-image: var(--st-torn);
@@ -210,7 +210,7 @@ main .gallery .cms-frame--gallery::after { display: none; }
 	.cms-form input:not([type=checkbox]), .cms-form select, .cms-form textarea, .batky-form input:not([type=checkbox]) { font-size: 2vw; padding: 1.8vw 2.4vw; border-radius: 4vw; }
 	.cms-doc-icon, .cms-doc-open, .form-consent { font-size: 1.8vw; }
 	.st-card, .cms-doc, .cms-hub li, .info-pending, .staff-card { padding: 3vw 3.4vw; }
-	.staff-card img { width: 24vw; height: 24vw; }
+	.staff-card img { width: 32vw; height: 32vw; }
 	.cms-doc--img img { height: 24vw; }
 }
 @media only screen and (max-width: 600px) {
@@ -220,7 +220,7 @@ main .gallery .cms-frame--gallery::after { display: none; }
 	.cms-form input:not([type=checkbox]), .cms-form select, .cms-form textarea, .batky-form input:not([type=checkbox]) { font-size: 4vw; padding: 3vw 4vw; border-radius: 8vw; }
 	.cms-doc-icon, .cms-doc-open, .form-consent { font-size: 3.4vw; }
 	.st-card, .cms-doc, .cms-hub li, .info-pending, .staff-card { padding: 6vw 6vw; }
-	.staff-card img { width: 50vw; height: 50vw; }
+	.staff-card img { width: 62vw; height: 62vw; }
 	.cms-doc--img img { height: 50vw; }
 	.st-actions { gap: 3vw; }
 }
@@ -319,6 +319,9 @@ main .levels .level-photo img, main .levels .level-photo .st-cover img {
 .st-club-ph b { font-family: BaarLemuria, Georgia, serif; font-weight: normal; font-size: 1.8vw; }
 .st-club-ph small { font-size: .9vw; opacity: .75; }
 .levels .st-club .level-photo img { aspect-ratio: 4/3; width: 100%; object-fit: cover; }
+/* постери (вертикальні афіші) показуємо повністю, без обрізання */
+.levels .st-club .level-photo img.st-club-poster { width: auto; max-width: 100%; height: auto; max-height: 74vh; aspect-ratio: auto; object-fit: contain; display: block; margin: 0 auto; }
+.st-club-hero img.st-club-poster { width: auto; max-width: 100%; height: auto; max-height: 80vh; aspect-ratio: auto; object-fit: contain; margin: 0 auto; }
 .st-club-kind { color: #f08b3b; font-size: .85em; letter-spacing: .08em; margin: 0 0 .3em; }
 .st-club-facts { list-style: none; padding: 1vw 1.4vw; margin: 1vw 0; background: #fdf4ec; -webkit-mask-box-image: var(--st-torn-mask) 30 fill / 10px round; mask-border: var(--st-torn-mask) 30 fill / 10px round; }
 .st-club-facts li { margin: .25em 0; }
@@ -566,4 +569,339 @@ main .st-legacy .st-legacy-text :is(div, span, a, li, p, strong, b, address) { f
 .st-world-country img.st-flag { display: inline-block !important; margin: 0 6px 0 0 !important; }
 
 /* staff grid: cards keep a readable width and are centered even when there are only 1-2 */
-@media (min-width: 1025px) { .staff-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 280px)) !important; justify-content: center; } .staff-card img { width: 180px; height: 180px; } }
+@media (min-width: 1025px) { .staff-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 360px)) !important; justify-content: center; } .staff-card img { width: 280px; height: 280px; } }
+
+
+
+/* =====================================================================
+   ТИПОГРАФІКА: ОСНОВНИЙ ТЕКСТ СТАТЕЙ → TA HOMA
+   Antropos має лише великі літери, тому раніше весь сайт примусово
+   «капслочився». Тіло статей переводимо на Tahoma у звичайному регістрі.
+   Меню, заголовки (h1–h6), назви кнопок і карток лишаються як були —
+   Antropos / BaarLemuria.
+   ===================================================================== */
+:root {
+	--st-text-font: Tahoma, Verdana, "Segoe UI", Arial, sans-serif;
+}
+
+/* p / li у статтях + весь інлайн-вміст усередині них (span, a, strong…),
+   інакше глобальний капслок Antropos лишається на вкладених елементах.
+   Картки-посилання .cms-hub — це «вкладки», їх не чіпаємо. */
+:where(main.page .content,
+    main .cms-body,
+    main .st-legacy-text,
+    main .st-textcard,
+    main .st-club-page,
+    main .st-world-text,
+    main .st-intro,
+    main .st-lead,
+    main .st-sec .desc,
+    main .info-school .info,
+    main .levels .level .info .desc) :is(p, li, td, th, dd, dt, address, figcaption):not(.cms-hub li),
+:where(main.page .content,
+    main .cms-body,
+    main .st-legacy-text,
+    main .st-textcard,
+    main .st-club-page,
+    main .st-world-text,
+    main .st-intro,
+    main .st-lead,
+    main .st-sec .desc,
+    main .info-school .info,
+    main .levels .level .info .desc) :is(p, li, td, th, dd, dt, address, figcaption):not(.cms-hub li) * {
+	font-family: var(--st-text-font) !important;
+	text-transform: none !important;
+}
+
+/* окремі випадки: сам абзац-врізка (.st-intro / .st-lead),
+   опис новини в картці та блок «Інформація оновлюється» */
+main p.st-intro,
+main p.st-lead,
+main .news-list .new .info,
+main .news .new .info,
+main .info-pending {
+	font-family: var(--st-text-font) !important;
+	text-transform: none !important;
+}
+
+/* Tahoma дрібніший і щільніший за «капсовий» Antropos — додаємо повітря */
+main.page .content :is(p, li),
+main .cms-body :is(p, li),
+main .info-school .info :is(p, li),
+main .levels .level .info .desc :is(p, li) { line-height: 1.55; }
+
+
+/* Document cards: original file download */
+.cms-doc { display: flex; flex-direction: column; gap: 0.35rem; }
+.cms-doc > a { display: flex; flex-direction: column; gap: 0.25rem; text-decoration: none; color: inherit; }
+.cms-doc-orig {
+  font-size: 0.9rem;
+  align-self: flex-start;
+  color: #8a4b2a;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.cms-doc-orig:hover { color: #5c2f18; }
+.st-doc-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 1.5rem; }
+
+/* Teachers: head visible in carousel frame */
+main .teachers .carousel-cell img,
+main .teachers .carousel-cell.is-selected img {
+  object-fit: cover;
+  object-position: center 20%;
+}
+main .teachers .carousel-cell img { cursor: zoom-in; }
+.staff-card img {
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+/* Teachers lightbox: ONE centered photo, never cropped */
+main .teachers .carousel.is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 2147483000 !important;
+  background: rgba(12, 14, 20, 0.97) !important;
+  overflow: hidden !important;
+}
+main .teachers .carousel.is-fullscreen .flickity-viewport {
+  height: 100vh !important;
+  width: 100% !important;
+  overflow: hidden !important;
+}
+main .teachers .carousel.is-fullscreen .flickity-slider {
+  height: 100% !important;
+}
+main .teachers .carousel.is-fullscreen .carousel-cell,
+main .teachers .carousel.is-fullscreen .carousel-cell.is-selected {
+  width: 100% !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  color: #fff;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box;
+}
+main .teachers .carousel.is-fullscreen .carousel-cell img,
+main .teachers .carousel.is-fullscreen .carousel-cell.is-selected img {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: min(88vw, 860px) !important;
+  max-height: 70vh !important;
+  padding: 0 !important;
+  margin: 0 auto 1rem !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+  /* kill theme cover/crop in lightbox */
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  cursor: default !important;
+}
+main .teachers .carousel.is-fullscreen .carousel-cell:before,
+main .teachers .carousel.is-fullscreen .carousel-cell.is-selected:before,
+main .teachers .carousel.is-fullscreen .carousel-cell:after,
+main .teachers .carousel.is-fullscreen .carousel-cell.is-selected:after {
+  display: none !important;
+  content: none !important;
+  background: none !important;
+}
+main .teachers .carousel.is-fullscreen .carousel-cell h3 {
+  font-size: clamp(1.15rem, 2.4vw, 1.75rem);
+  color: #f08b3b;
+  text-align: center;
+  margin: 0 0 0.35rem;
+  padding: 0 1rem;
+}
+main .teachers .carousel.is-fullscreen .carousel-cell h4 {
+  font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+  color: #f0f0f0;
+  text-align: center;
+  max-width: 36rem;
+  padding: 0 1.25rem;
+  margin: 0;
+}
+main .teachers .carousel.is-fullscreen .flickity-prev-next-button {
+  width: 48px;
+  height: 48px;
+  background: #fff;
+  z-index: 6;
+}
+main .teachers .carousel.is-fullscreen .flickity-prev-next-button.previous { left: 1.25rem; }
+main .teachers .carousel.is-fullscreen .flickity-prev-next-button.next { right: 1.25rem; }
+main .teachers .carousel.is-fullscreen .flickity-page-dots {
+  bottom: 1rem;
+  z-index: 6;
+}
+main .teachers .carousel.is-fullscreen .flickity-page-dots .dot {
+  background: #fff;
+}
+main .teachers .carousel.is-fullscreen .flickity-fullscreen-button {
+  right: 1.25rem;
+  top: 1.25rem;
+  background: #fff;
+  width: 40px;
+  height: 40px;
+  z-index: 7;
+}
+main .teachers .flickity-fullscreen-button {
+  background: #fff;
+  z-index: 3;
+}
+
+/* Педагоги: вступ = підписи під фото (специфічність вища за :is(Tahoma)) */
+main.page .levels.st-page.st-page--text:has(.staff-grid) .st-textcard,
+main.page .levels.st-page.st-page--text:has(.staff-grid) .st-textcard p,
+main.page .levels.st-page.st-page--text:has(.staff-grid) .st-textcard p *,
+main.page .levels.st-page.st-page--text:has(.staff-grid) .st-tsec,
+main.page .levels.st-page.st-page--text:has(.staff-grid) .st-tsec p {
+  font-family: Antropos, sans-serif !important;
+  text-transform: uppercase !important;
+  font-size: clamp(20px, 1.45vw, 28px) !important;
+  line-height: 1.35 !important;
+  letter-spacing: 0.04em !important;
+}
+main.page .levels.st-page.st-page--text:has(.staff-grid) .staff-card {
+  text-align: center !important;
+}
+main.page .levels.st-page.st-page--text:has(.staff-grid) .staff-card h3 {
+  font-family: Antropos, sans-serif !important;
+  text-transform: uppercase !important;
+  font-size: clamp(17px, 1.15vw, 22px) !important;
+  line-height: 1.25 !important;
+}
+main.page .levels.st-page.st-page--text:has(.staff-grid) .staff-card p,
+main.page .levels.st-page.st-page--text:has(.staff-grid) .staff-card p strong {
+  font-family: Antropos, sans-serif !important;
+  text-transform: uppercase !important;
+  font-size: clamp(14px, .95vw, 17px) !important;
+  line-height: 1.4 !important;
+}
+
+/* Шапка скролиться разом зі сторінкою; наверх — кнопка #btn-top */
+header {
+  position: relative !important;
+  top: auto !important;
+}
+/* раніше padding компенсував fixed-шапку */
+main .banner {
+  padding-top: 0 !important;
+  height: 55vw;
+}
+main.page .banner {
+  padding-top: 0 !important;
+}
+@media only screen and (max-width: 1024px) {
+  main .banner {
+    padding-top: 0 !important;
+    height: 55vw;
+  }
+}
+
+/* ===== Мобільний порядок блоків: фото зверху, текст під ним ===== */
+@media (max-width: 1024px) {
+  main .levels .level,
+  main .levels .level:nth-of-type(even) {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+  }
+  main .levels .level .level-photo {
+    width: 100% !important;
+    order: 2;
+    margin: 0 0 3.5vw !important;
+  }
+  main .levels .level .info {
+    width: 100% !important;
+    order: 1;
+    margin: 0 0 2.5vw !important;
+    text-align: center;
+    align-items: center;
+  }
+  main .levels .level .info .desc,
+  main .levels .level .info h3,
+  main .levels .level .info p {
+    text-align: center;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Блок «Про школу»: фото зверху, текст під ним */
+@media (max-width: 1024px) {
+  main .info-school,
+  main .info-school.rel.flex {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+  main .info-school > img,
+  main .info-school .info-school__photo,
+  main .info-school picture,
+  main .info-school figure {
+    width: 100% !important;
+    max-width: 100% !important;
+    order: 1;
+    margin: 0 0 3vw !important;
+  }
+  main .info-school .info,
+  main .info-school > .info-school-text {
+    width: 100% !important;
+    order: 2;
+    text-align: left;
+  }
+}
+
+/* ===== Мобільна ширина контенту: менше полів з боків ===== */
+@media (max-width: 1024px) {
+  main .levels,
+  main .levels.st-page {
+    margin-left: 2vw !important;
+    margin-right: 2vw !important;
+    padding: 4vw 3vw !important;
+  }
+  main .st-wide,
+  main .st-wide.st-news,
+  main .news-list {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  main .news-list .new,
+  main .st-news .new {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    box-sizing: border-box;
+  }
+  main .news-list .new img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+  main .st-page .st-textcard,
+  main .st-page .st-formcard {
+    margin-bottom: 4vw;
+    padding: 5vw 4vw !important;
+  }
+}
+
+/* Дуже вузькі екрани: новини в один стовпчик */
+@media (max-width: 600px) {
+  main .news { padding: 5vw 3vw !important; }
+  main .news .new {
+    width: 100% !important;
+    margin: 0 0 4vw !important;
+  }
+  main .news .new img { height: auto; aspect-ratio: 16 / 10; }
+  main .news-list .new img { aspect-ratio: 16 / 10; }
+}
+

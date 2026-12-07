@@ -12,9 +12,64 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const e = (s) => A().escapeHtml(s);
   let dirty = false;
-  const markDirty = (root) => root.addEventListener('input', () => { dirty = true; }, { once: false });
-  const clean = () => { dirty = false; };
+  let dirtyHooks = [];
+  const dirtyBar = () => {
+    let bar = document.getElementById('x-dirty-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'x-dirty-bar';
+      bar.className = 'x-dirty-bar hidden';
+      bar.innerHTML = '<span>Є незбережені зміни</span><button type="button" class="btn small" id="x-dirty-save">Зберегти</button>';
+      document.body.appendChild(bar);
+    }
+    return bar;
+  };
+  const syncDirtyBar = () => {
+    const bar = dirtyBar();
+    bar.classList.toggle('hidden', !dirty);
+    const btn = document.getElementById('x-dirty-save');
+    if (btn) btn.onclick = () => {
+      // Натискає «Зберегти» у формі, що зараз відкрита
+      const known = ['#n-save', '#e-save', '#s-save', '#f-save', '#c-intro-save', '#nav-save', '#bn-save', '[data-save]'];
+      let target = null;
+      for (const sel of known) {
+        const el = [...document.querySelectorAll(sel)].find((b) => b.offsetParent !== null);
+        if (el) { target = el; break; }
+      }
+      if (!target) target = [...document.querySelectorAll('#content button')].find((b) => b.offsetParent !== null && /^зберегти/i.test((b.textContent || '').trim()));
+      if (target) target.click();
+      else A().toast('Спочатку відкрийте форму редагування');
+    };
+  };
+  const markDirty = (root) => root.addEventListener('input', () => { if (!dirty) { dirty = true; syncDirtyBar(); } }, { once: false });
+  const setDirty = () => { if (!dirty) { dirty = true; syncDirtyBar(); } };
+  const clean = () => { dirty = false; syncDirtyBar(); };
+
+  /* Будь-яка зміна в полях редакторів позначає форму як «незбережену». */
+  document.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    if (!t.closest('#content')) return;
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    if (t.type === 'search' || t.type === 'checkbox' || t.type === 'radio') return;
+    setDirty();
+  }, true);
+  document.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (!t || !t.closest || !t.closest('#content')) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) setDirty();
+  }, true);
+  window.StupeniDirty = { set: setDirty, clear: clean, isDirty: () => dirty };
   window.StupeniAdminGuard = () => !dirty || (confirm('Є незбережені зміни. Вийти без збереження?') && (clean(), true));
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
+      ev.preventDefault();
+      const btn = dirtyBar();
+      const save = document.getElementById('x-dirty-save');
+      if (!dirty) { A().toast('Немає незбережених змін'); return; }
+      if (save) save.click();
+    }
+  });
   window.addEventListener('beforeunload', (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
   const view = (p) => `<a class="btn ghost small" href="${e(p)}" target="_blank" rel="noopener">Переглянути на сайті ↗</a>`;
 
@@ -30,7 +85,7 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
   }
 
   /* ——— вибір файлу з медіатеки (пошук + завантаження) ——— */
-  async function pickMedia({ accept = 'image' } = {}) {
+  async function pickMedia({ accept = 'image', allowEdit = false, editorOptions = {} } = {}) {
     const { items } = await A().api('/api/admin/media');
     return new Promise((resolve) => {
       const ov = document.createElement('div'); ov.className = 'x-modal';
@@ -40,12 +95,23 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
       document.body.appendChild(ov);
       const grid = $('.x-media-grid', ov);
       const ok = (m) => (accept === 'pdf' ? /\.pdf$/i.test(m.url) : A().isImageUrl(m.url));
-      const draw = (q = '') => { grid.innerHTML = items.filter(ok).filter((m) => !q || `${m.title} ${m.caption}`.toLowerCase().includes(q)).slice(0, 200).map((m) => `<button type="button" class="x-media" data-url="${e(m.url)}">${accept === 'pdf' ? '<span class="x-pdf">PDF</span>' : `<img loading="lazy" src="${e(A().mediaUrl(m.url))}" alt="">`}<span>${e(m.title)}</span></button>`).join('') || '<p class="muted">Нічого не знайдено</p>'; };
+      const draw = (q = '') => { grid.innerHTML = items.filter(ok).filter((m) => !q || `${m.title} ${m.caption}`.toLowerCase().includes(q)).slice(0, 200).map((m) => `<button type="button" class="x-media" data-url="${e(m.url)}"${allowEdit && accept !== 'pdf' ? ` data-edit="1"` : ''}>${accept === 'pdf' ? '<span class="x-pdf">PDF</span>' : `<img loading="lazy" src="${e(A().mediaUrl(m.url))}" alt="">`}<span>${e(m.title)}</span>${allowEdit && accept !== 'pdf' ? '<i class="x-media-edit" title="Редагувати">✎</i>' : ''}</button>`).join('') || '<p class="muted">Нічого не знайдено</p>'; };
       draw();
       $('.x-search', ov).oninput = (ev) => draw(ev.target.value.toLowerCase().trim());
       const done = (v) => { ov.remove(); resolve(v); };
       $('[data-x]', ov).onclick = () => done(null);
-      grid.onclick = (ev) => { const b = ev.target.closest('.x-media'); if (b) done(A().mediaUrl(b.dataset.url)); };
+      grid.onclick = async (ev) => {
+        const b = ev.target.closest('.x-media');
+        if (!b) return;
+        const url = A().mediaUrl(b.dataset.url);
+        if (b.dataset.edit && allowEdit && accept !== 'pdf') {
+          ev.stopPropagation();
+          const edited = await openImageEditor(url, editorOptions);
+          if (edited) done(edited.url);
+        } else {
+          done(url);
+        }
+      };
       const up = async (files) => { try { const it = await upload(files[0]); A().toast('Завантажено'); done(it.url); } catch (err) { A().toast(err.message); } };
       $('input[type=file]', ov).onchange = (ev) => ev.target.files[0] && up([...ev.target.files]);
       dropzone($('#x-drop', ov), up);
@@ -57,26 +123,397 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     const [x, y] = String(pos || '50% 50%').split(' ').map((v) => parseFloat(v) || 50);
     box.innerHTML = `<div class="x-focus"><img src="${e(A().mediaUrl(src))}" alt=""><i style="left:${x}%;top:${y}%"></i></div><small class="muted">Клацніть на найважливішу частину фото — вона завжди буде в кадрі.</small>`;
     const wrap = $('.x-focus', box);
-    wrap.onclick = (ev) => { const r = wrap.getBoundingClientRect(); const nx = Math.round(((ev.clientX - r.left) / r.width) * 100); const ny = Math.round(((ev.clientY - r.top) / r.height) * 100); $('i', wrap).style.left = nx + '%'; $('i', wrap).style.top = ny + '%'; dirty = true; onChange(`${nx}% ${ny}%`); };
+    wrap.onclick = (ev) => { const r = wrap.getBoundingClientRect(); const nx = Math.round(((ev.clientX - r.left) / r.width) * 100); const ny = Math.round(((ev.clientY - r.top) / r.height) * 100); $('i', wrap).style.left = nx + '%'; $('i', wrap).style.top = ny + '%'; setDirty(); onChange(`${nx}% ${ny}%`); };
+  }
+
+  /* ——— редактор зображень (canvas) ——— */
+  function openImageEditor(src, options = {}) {
+    return new Promise((resolve) => {
+      const { aspectRatio, minWidth, minHeight, showFocus = true, title = 'Редактор зображення' } = options;
+      const ov = document.createElement('div'); ov.className = 'x-modal x-img-editor-modal';
+      ov.innerHTML = `<div class="x-modal-box x-img-editor-box">
+        <div class="toolbar"><h3>${e(title)}</h3><div class="x-ie-tools"><button class="btn ghost small" data-ie-undo title="Скасувати (Ctrl+Z)">↶</button><button class="btn ghost small" data-ie-redo title="Повторити (Ctrl+Y)">↷</button><span class="x-ie-sep"></span><button class="btn ghost small" data-ie-fit>Вписати</button><button class="btn ghost small" data-ie-fill>Заповнити</button><span class="x-ie-sep"></span><button class="btn ghost small" data-ie-rotate-l title="Повернути ліворуч">↺</button><button class="btn ghost small" data-ie-rotate-r title="Повернути праворуч">↻</button><span class="x-ie-sep"></span><button class="btn ghost small" data-ie-flip-h title="Віддзеркалити по горизонталі">↔</button><button class="btn ghost small" data-ie-flip-v title="Віддзеркалити по вертикалі">↕</button></div><button class="btn secondary" data-x>Закрити</button></div>
+        <div class="x-ie-image-wrap">
+          <img class="x-ie-image" src="" alt="">
+          <div class="x-ie-crop-overlay"><div class="x-ie-crop-box"><div class="x-ie-crop-handle nw"></div><div class="x-ie-crop-handle ne"></div><div class="x-ie-crop-handle sw"></div><div class="x-ie-crop-handle se"></div><div class="x-ie-crop-handle n"></div><div class="x-ie-crop-handle s"></div><div class="x-ie-crop-handle w"></div><div class="x-ie-crop-handle e"></div></div></div>
+          ${showFocus ? '<div class="x-ie-focus-marker" title="Точка фокусу (центр інтересу)"></div>' : ''}
+        </div>
+        <div class="x-ie-info"><span class="x-ie-dims"></span><span class="x-ie-zoom">100%</span><span class="x-ie-hint">Shift — зберегти пропорції · Alt — від центру · Колесо — масштаб</span></div>
+        <div class="x-ie-presets"><label>Швидкі пропорції: </label><select class="x-ie-ratio"><option value="free">Вільні</option><option value="16:9">16:9 (банер)</option><option value="4:3">4:3</option><option value="1:1">1:1 (квадрат)</option><option value="3:4">3:4 (портрет)</option><option value="9:16">9:16 (сторіз)</option></select></div>
+        <div class="x-actions"><button class="btn" data-ie-save>Застосувати і зберегти</button><button class="btn secondary" data-ie-cancel>Скасувати</button></div>
+      </div>`;
+      document.body.appendChild(ov);
+
+      const imageEl = $('.x-ie-image', ov);
+      const cropBox = $('.x-ie-crop-box', ov);
+      const overlay = $('.x-ie-crop-overlay', ov);
+      const focusMarker = $('.x-ie-focus-marker', ov);
+      const dimsEl = $('.x-ie-dims', ov);
+      const zoomEl = $('.x-ie-zoom', ov);
+      const ratioSel = $('.x-ie-ratio', ov);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      let imgLoaded = false;
+      let zoom = 1;
+      let rotation = 0;
+      let flipH = false, flipV = false;
+      let crop = { x: 0, y: 0, w: 0, h: 0 };
+      let focusPos = { x: 50, y: 50 };
+      let history = [], historyIndex = -1;
+      let dragState = null;
+
+      function pushHistory() {
+        const state = { crop: { ...crop }, rotation, flipH, flipV, focusPos: { ...focusPos }, zoom };
+        history = history.slice(0, historyIndex + 1);
+        history.push(state);
+        historyIndex = history.length - 1;
+        if (history.length > 30) { history.shift(); historyIndex--; }
+        updateUndoRedo();
+      }
+
+      function updateUndoRedo() {
+        $('[data-ie-undo]', ov).disabled = historyIndex <= 0;
+        $('[data-ie-redo]', ov).disabled = historyIndex >= history.length - 1;
+      }
+
+      function applyHistory(idx) {
+        if (idx < 0 || idx >= history.length) return;
+        historyIndex = idx;
+        const s = history[historyIndex];
+        crop = { ...s.crop };
+        rotation = s.rotation;
+        flipH = s.flipH;
+        flipV = s.flipV;
+        focusPos = { ...s.focusPos };
+        zoom = s.zoom;
+        render();
+        updateUndoRedo();
+      }
+
+      function render() {
+        if (!imgLoaded) return;
+        const wrap = $('.x-ie-image-wrap', ov);
+        const overlay = $('.x-ie-crop-overlay', ov);
+        const iw = rotation % 180 === 0 ? img.naturalWidth : img.naturalHeight;
+        const ih = rotation % 180 === 0 ? img.naturalHeight : img.naturalWidth;
+
+        // Display size with zoom
+        const displayW = iw * zoom;
+        const displayH = ih * zoom;
+
+        // Apply transform to image
+        const transforms = [];
+        if (rotation) transforms.push(`rotate(${rotation}deg)`);
+        if (flipH || flipV) transforms.push(`scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`);
+        imageEl.style.transform = transforms.join(' ') || 'none';
+        imageEl.style.transformOrigin = 'center center';
+        imageEl.style.width = displayW + 'px';
+        imageEl.style.height = displayH + 'px';
+
+        // Make overlay match image size/position exactly
+        overlay.style.width = displayW + 'px';
+        overlay.style.height = displayH + 'px';
+        overlay.style.left = (wrap.clientWidth - displayW) / 2 + 'px';
+        overlay.style.top = (wrap.clientHeight - displayH) / 2 + 'px';
+
+        // Crop box position (relative to overlay = image)
+        const cw = crop.w * zoom;
+        const ch = crop.h * zoom;
+        const cx = (displayW / 2) + (crop.x * zoom) - (cw / 2);
+        const cy = (displayH / 2) + (crop.y * zoom) - (ch / 2);
+
+        cropBox.style.left = cx + 'px';
+        cropBox.style.top = cy + 'px';
+        cropBox.style.width = cw + 'px';
+        cropBox.style.height = ch + 'px';
+
+        if (focusMarker) {
+          const fx = (displayW / 2) + (focusPos.x / 100 - 0.5) * iw * zoom;
+          const fy = (displayH / 2) + (focusPos.y / 100 - 0.5) * ih * zoom;
+          focusMarker.style.left = fx + 'px';
+          focusMarker.style.top = fy + 'px';
+        }
+
+        dimsEl.textContent = `${Math.round(crop.w)} × ${Math.round(crop.h)} px`;
+        zoomEl.textContent = Math.round(zoom * 100) + '%';
+      }
+
+      function initCrop() {
+        const iw = rotation % 180 === 0 ? img.naturalWidth : img.naturalHeight;
+        const ih = rotation % 180 === 0 ? img.naturalHeight : img.naturalWidth;
+        if (aspectRatio) {
+          const targetRatio = typeof aspectRatio === 'number' ? aspectRatio : eval(aspectRatio.replace(':', '/'));
+          if (iw / ih > targetRatio) {
+            crop.h = ih * 0.9;
+            crop.w = crop.h * targetRatio;
+          } else {
+            crop.w = iw * 0.9;
+            crop.h = crop.w / targetRatio;
+          }
+        } else {
+          crop.w = iw * 0.8;
+          crop.h = ih * 0.8;
+        }
+        if (minWidth && crop.w < minWidth) { crop.w = minWidth; if (aspectRatio) crop.h = crop.w / (typeof aspectRatio === 'number' ? aspectRatio : eval(aspectRatio.replace(':', '/'))); }
+        if (minHeight && crop.h < minHeight) { crop.h = minHeight; if (aspectRatio) crop.w = crop.h * (typeof aspectRatio === 'number' ? aspectRatio : eval(aspectRatio.replace(':', '/'))); }
+        crop.x = 0;
+        crop.y = 0;
+        zoom = 1;
+      }
+
+      img.onload = () => {
+        imgLoaded = true;
+        imageEl.src = A().mediaUrl(src);
+        initCrop();
+        pushHistory();
+        render();
+        if (showFocus) focusMarker.hidden = false;
+      };
+      img.src = A().mediaUrl(src);
+
+      // Wheel zoom on wrap
+      const wrap = $('.x-ie-image-wrap', ov);
+      wrap.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? 0.9 : 1.1;
+        zoom = Math.max(0.1, Math.min(5, zoom * delta));
+        render();
+      }, { passive: false });
+
+      function getImageCoords(e) {
+        const overlay = $('.x-ie-crop-overlay', ov);
+        const r = overlay.getBoundingClientRect();
+        // Convert client coords to image-center-based coords (in original pixels)
+        return { 
+          x: ((e.clientX - r.left) - r.width / 2) / zoom, 
+          y: ((e.clientY - r.top) - r.height / 2) / zoom 
+        };
+      }
+
+      function startDrag(e, type, handle, keepRatio, fromCenter) {
+        e.preventDefault();
+        const pos = getImageCoords(e);
+        dragState = { type, handle, keepRatio, fromCenter, startX: pos.x, startY: pos.y, startCrop: { ...crop }, startFocus: { ...focusPos } };
+        document.addEventListener('mousemove', onDrag);
+        document.addEventListener('mouseup', endDrag);
+      }
+
+      function onDrag(e) {
+        if (!dragState) return;
+        const pos = getImageCoords(e);
+        const dx = pos.x - dragState.startX;
+        const dy = pos.y - dragState.startY;
+        const iw = rotation % 180 === 0 ? img.naturalWidth : img.naturalHeight;
+        const ih = rotation % 180 === 0 ? img.naturalHeight : img.naturalWidth;
+        const targetRatio = (dragState.keepRatio || aspectRatio) ? (typeof aspectRatio === 'number' ? aspectRatio : eval(aspectRatio.replace(':', '/'))) : null;
+
+        if (dragState.type === 'crop') {
+          let { x, y, w, h } = dragState.startCrop;
+          const hnd = dragState.handle;
+          const cx = dragState.startCrop.x;
+          const cy = dragState.startCrop.y;
+          const cw = dragState.startCrop.w;
+          const ch = dragState.startCrop.h;
+
+          if (hnd === 'e') { w = Math.max(10, cw + dx); x = cx + dx / 2; }
+          else if (hnd === 'w') { w = Math.max(10, cw - dx); x = cx + dx / 2; }
+          else if (hnd.includes('e')) w = Math.max(10, cw + dx);
+          else if (hnd.includes('w')) { w = Math.max(10, cw - dx); x = cx + (cw - w); }
+
+          if (hnd === 's') { h = Math.max(10, ch + dy); y = cy + dy / 2; }
+          else if (hnd === 'n') { h = Math.max(10, ch - dy); y = cy + dy / 2; }
+          else if (hnd.includes('s')) h = Math.max(10, ch + dy);
+          else if (hnd.includes('n')) { h = Math.max(10, ch - dy); y = cy + (ch - h); }
+
+          if (dragState.fromCenter) {
+            if (hnd.includes('e') || hnd.includes('w')) { x = cx - (w - cw) / 2; }
+            if (hnd.includes('n') || hnd.includes('s')) { y = cy - (h - ch) / 2; }
+          }
+
+          if (targetRatio) {
+            if (hnd.includes('e') || hnd.includes('w')) h = w / targetRatio;
+            else w = h * targetRatio;
+            if (dragState.fromCenter) { x = cx - (w - cw) / 2; y = cy - (h - ch) / 2; }
+          }
+          if (minWidth && w < minWidth) { w = minWidth; if (targetRatio) h = w / targetRatio; }
+          if (minHeight && h < minHeight) { h = minHeight; if (targetRatio) w = h * targetRatio; }
+          x = Math.max(-iw / 2 + w / 2, Math.min(iw / 2 - w / 2, x));
+          y = Math.max(-ih / 2 + h / 2, Math.min(ih / 2 - h / 2, y));
+          crop = { x, y, w, h };
+        } else if (dragState.type === 'move') {
+          crop.x = Math.max(-iw / 2 + crop.w / 2, Math.min(iw / 2 - crop.w / 2, dragState.startCrop.x + dx));
+          crop.y = Math.max(-ih / 2 + crop.h / 2, Math.min(ih / 2 - crop.h / 2, dragState.startCrop.y + dy));
+        } else if (dragState.type === 'focus') {
+          focusPos.x = Math.max(0, Math.min(100, dragState.startFocus.x + (dx / (iw / 100))));
+          focusPos.y = Math.max(0, Math.min(100, dragState.startFocus.y + (dy / (ih / 100))));
+        }
+        render();
+      }
+
+      function endDrag() {
+        if (dragState) { pushHistory(); dragState = null; }
+        document.removeEventListener('mousemove', onDrag);
+        document.removeEventListener('mouseup', endDrag);
+      }
+
+      overlay.addEventListener('mousedown', (e) => {
+        const h = e.target.closest('.x-ie-crop-handle');
+        if (h) { startDrag(e, 'crop', h.classList[1], e.shiftKey, e.altKey); return; }
+        if (e.target === cropBox || e.target === overlay) { startDrag(e, 'move', null, false, false); return; }
+      });
+
+      if (focusMarker) {
+        focusMarker.addEventListener('mousedown', (e) => { e.stopPropagation(); startDrag(e, 'focus'); });
+      }
+
+      ratioSel.onchange = () => {
+        if (ratioSel.value === 'free') { aspectRatio = null; }
+        else { aspectRatio = ratioSel.value; }
+        initCrop();
+        pushHistory();
+        render();
+      };
+
+      $('[data-ie-undo]', ov).onclick = () => applyHistory(historyIndex - 1);
+      $('[data-ie-redo]', ov).onclick = () => applyHistory(historyIndex + 1);
+      $('[data-ie-fit]', ov).onclick = () => { initCrop(); pushHistory(); render(); };
+      $('[data-ie-fill]', ov).onclick = () => {
+        const iw = rotation % 180 === 0 ? img.naturalWidth : img.naturalHeight;
+        const ih = rotation % 180 === 0 ? img.naturalHeight : img.naturalWidth;
+        const targetRatio = aspectRatio ? (typeof aspectRatio === 'number' ? aspectRatio : eval(aspectRatio.replace(':', '/'))) : (iw / ih);
+        if (iw / ih > targetRatio) { crop.h = ih; crop.w = ih * targetRatio; }
+        else { crop.w = iw; crop.h = iw / targetRatio; }
+        crop.x = 0; crop.y = 0;
+        pushHistory(); render();
+      };
+      $('[data-ie-rotate-l]', ov).onclick = () => { rotation = (rotation - 90 + 360) % 360; initCrop(); pushHistory(); render(); };
+      $('[data-ie-rotate-r]', ov).onclick = () => { rotation = (rotation + 90) % 360; initCrop(); pushHistory(); render(); };
+      $('[data-ie-flip-h]', ov).onclick = () => { flipH = !flipH; pushHistory(); render(); };
+      $('[data-ie-flip-v]', ov).onclick = () => { flipV = !flipV; pushHistory(); render(); };
+
+      $('[data-ie-save]', ov).onclick = async () => {
+        const ops = [];
+        if (crop.w !== (rotation % 180 === 0 ? img.naturalWidth : img.naturalHeight) || crop.h !== (rotation % 180 === 0 ? img.naturalHeight : img.naturalWidth) || crop.x !== 0 || crop.y !== 0) {
+          const iw = rotation % 180 === 0 ? img.naturalWidth : img.naturalHeight;
+          const ih = rotation % 180 === 0 ? img.naturalHeight : img.naturalWidth;
+          const left = Math.round((iw / 2) + crop.x - (crop.w / 2));
+          const top = Math.round((ih / 2) + crop.y - (crop.h / 2));
+          ops.push({ type: 'crop', x: Math.max(0, left), y: Math.max(0, top), width: Math.min(crop.w, iw - left), height: Math.min(crop.h, ih - top) });
+        }
+        if (rotation !== 0) ops.push({ type: 'rotate', angle: rotation });
+        if (flipH || flipV) ops.push({ type: 'flip', horizontal: flipH, vertical: flipV });
+
+        $('[data-ie-save]', ov).disabled = true;
+        $('[data-ie-save]', ov).textContent = 'Обробка...';
+        try {
+          const res = await A().api('/api/admin/media/edit', { method: 'POST', body: { url: src, operations: ops, title: options.title } });
+          ov.remove();
+          resolve({ url: res.url, focusPos: `${Math.round(focusPos.x)}% ${Math.round(focusPos.y)}%`, operations: ops });
+        } catch (err) {
+          A().toast(err.message);
+          $('[data-ie-save]', ov).disabled = false;
+          $('[data-ie-save]', ov).textContent = 'Застосувати і зберегти';
+        }
+      };
+
+      const close = () => { ov.remove(); resolve(null); };
+      $('[data-ie-cancel]', ov).onclick = close;
+      $('[data-x]', ov).onclick = close;
+      ov.onclick = (e) => { if (e.target === ov) close(); };
+    });
+  }
+
+  /* Допоміжна: відкрити редактор після вибору фото з медіатеки */
+  async function pickAndEditMedia(opts = {}) {
+    const url = await pickMedia(opts);
+    if (!url) return null;
+    const edited = await openImageEditor(url, opts.editorOptions);
+    return edited;
   }
 
   /* ——— Головна (дашборд) ——— */
   async function dashboard(root) {
-    const { counts: c } = await A().api('/api/admin/dashboard');
-    const tile = (n, l, tab, extra = '') => `<button class="x-tile" data-go="${tab}"><b>${n}</b><span>${l}</span>${extra}</button>`;
-    root.innerHTML = `<div class="toolbar"><h2>Вітаємо в адмінці «Ступенів»</h2>${view('/')}</div>
-      <div class="x-tiles">
-        ${tile(c.applications, 'Заявки на вступ', 'applications', c.applicationsNew ? `<em>${c.applicationsNew} нових</em>` : '')}
-        ${tile(c.contact, 'Звернення', 'contact', c.contactNew ? `<em>${c.contactNew} нових</em>` : '')}
-        ${tile(c.news, 'Новини', 'news')}${tile(c.events, 'Події календаря', 'events')}
-        ${tile(c.media, 'Файли в медіатеці', 'media')}${tile(c.documents, 'Документи', 'documents')}
-        ${tile(c.books, 'Книги', 'books')}${tile(c.staff, 'Педагоги', 'staff')}${tile(c.pages, 'Розділи', 'pages')}
-      </div>
-      <div class="panel"><h3>Швидкі дії</h3><div class="x-actions">
-        <button class="btn" data-go="news">+ Додати новину</button><button class="btn secondary" data-go="banners">Змінити фото-банер сторінки</button>
-        <button class="btn secondary" data-go="editor">Змінити текст чи фото на сторінці</button><button class="btn secondary" data-go="documents">Додати документ</button></div>
-        <p class="muted">Детальна інструкція — у файлі docs/Інструкція-адмінка.md.</p></div>`;
-    $$('[data-go]', root).forEach((b) => { b.onclick = () => A().go(b.dataset.go); });
+    const [{ counts: c }, { items: recent }, { items: issues }] = await Promise.all([
+      A().api('/api/admin/dashboard'),
+      A().api('/api/admin/overview/recent').catch(() => ({ items: [] })),
+      A().api('/api/admin/overview/health').catch(() => ({ items: [] })),
+    ]);
+    A().state.counts = c || {};
+
+    const tile = (n, l, tab, extra = '', hint = '') =>
+      '<button class="x-tile" data-go="' + tab + '"' + (hint ? ' title="' + e(hint) + '"' : '') + '><b>' + n + '</b><span>' + e(l) + '</span>' + extra + '</button>';
+    const badge = (n, cls) => (n ? '<em class="' + (cls || '') + '">' + n + '</em>' : '');
+
+    const fmt = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const diff = Date.now() - d.getTime();
+      const min = Math.round(diff / 60000);
+      if (min < 1) return 'щойно';
+      if (min < 60) return min + ' хв тому';
+      const h = Math.round(min / 60);
+      if (h < 24) return h + ' год тому';
+      const days = Math.round(h / 24);
+      if (days < 7) return days + ' дн тому';
+      return d.toLocaleDateString('uk-UA');
+    };
+
+    const kindLabel = { news: 'Новина', event: 'Подія', staff: 'Педагог', media: 'Медіа', book: 'Книга', document: 'Документ', club: 'Гурток', material: 'Матеріал' };
+
+    root.innerHTML =
+      '<div class="toolbar"><h2>Огляд сайту</h2><div class="x-actions" style="margin:0">' +
+        '<button class="btn" data-go="news" data-new="1">+ Новина</button>' +
+        '<button class="btn secondary" data-go="media">Медіатека</button>' +
+      '</div></div>' +
+
+      (issues.length
+        ? '<div class="x-panel x-issues"><h3>Варто звернути увагу</h3>' +
+          issues.map((i) => '<button class="x-issue ' + (i.level === 'warn' ? 'warn' : '') + '" data-go="' + i.tab + '"><span class="dot"></span><span class="x-issue-text">' + e(i.text) + '</span><span class="x-issue-act">' + e(i.action || 'Перейти') + ' →</span></button>').join('') +
+          '</div>'
+        : '<div class="x-panel x-health-ok">✓ Усе гаразд — критичних проблем не знайдено</div>') +
+
+      '<div class="x-tiles">' +
+        tile(c.applications, 'Заявки на вступ', 'applications', badge(c.applicationsNew, 'x-badge-new'), 'Нові заявки з форми') +
+        tile(c.contact, 'Звернення', 'contact', badge(c.contactNew, 'x-badge-new')) +
+        tile(c.news, 'Новини', 'news', badge(c.draftNews, 'x-badge-soft'), 'Чернетки позначено цифрою') +
+        tile(c.events, 'Події', 'events') +
+        tile(c.media, 'Файли', 'media') +
+        tile(c.staff, 'Педагоги', 'staff') +
+        tile(c.documents, 'Документи', 'documents') +
+        tile(c.books, 'Книги', 'books') +
+        tile(c.pages, 'Розділи', 'pages') +
+      '</div>' +
+
+      '<div class="x-dash-cols">' +
+        '<div class="x-panel"><h3>Останні зміни</h3>' +
+          (recent.length
+            ? '<ul class="x-recent">' + recent.map((r) =>
+                '<li><button data-go="' + r.tab + '" data-id="' + e(r.id || '') + '">' +
+                  '<span class="x-recent-kind">' + e(kindLabel[r.kind] || r.kind) + '</span>' +
+                  '<span class="x-recent-title">' + e(r.title || '') + '</span>' +
+                  '<span class="x-recent-time">' + e(fmt(r.at)) + '</span>' +
+                '</button></li>').join('') + '</ul>'
+            : '<p class="muted">Поки немає даних про зміни.</p>') +
+        '</div>' +
+        '<div class="x-panel"><h3>Швидкі дії</h3><div class="x-quick">' +
+          '<button class="btn secondary" data-go="editor">Змінити текст на сторінці</button>' +
+          '<button class="btn secondary" data-go="banners">Замінити фото в шапці</button>' +
+          '<button class="btn secondary" data-go="documents">Додати документ</button>' +
+          '<button class="btn secondary" data-go="staff">Педагоги</button>' +
+          '<button class="btn secondary" data-go="nav">Меню сайту</button>' +
+          '<button class="btn secondary" data-go="settings">Контакти й налаштування</button>' +
+        '</div>' +
+        '<p class="muted" style="margin-top:.75rem">Порада: натисніть <kbd>Ctrl</kbd>+<kbd>K</kbd> для швидкого пошуку будь-якого матеріалу.</p>' +
+        '</div>' +
+      '</div>';
+
+    $$('[data-go]', root).forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.id;
+        A().go(b.dataset.go, id ? { id } : null);
+      };
+    });
   }
 
   /* ——— Банери сторінок ——— */
@@ -89,6 +526,8 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     const draw = (q = '') => { list.innerHTML = items.filter((p) => !q || (p.title + p.path).toLowerCase().includes(q)).map((p) => `<li><button data-p="${e(p.path)}"><img src="${e(A().mediaUrl((p.override && p.override.src) || p.original))}" alt=""><span>${e(p.title)}<small>${e(p.path)}${p.override ? ' · змінено' : ''}</small></span></button></li>`).join(''); };
     draw(); $('#bn-q', root).oninput = (ev) => draw(ev.target.value.toLowerCase());
     list.onclick = (ev) => { const b = ev.target.closest('[data-p]'); if (!b || !window.StupeniAdminGuard()) return; open(items.find((x) => x.path === b.dataset.p)); };
+    const fBn = A().takeFocus('banners');
+    if (fBn && fBn.path) { const hit = items.find((x) => x.path === fBn.path); if (hit) setTimeout(() => open(hit), 0); }
     function open(p) {
       const ed = $('#bn-ed', root); let src = (p.override && p.override.src) || p.original; let pos = (p.override && p.override.pos) || '50% 50%';
       ed.innerHTML = `<h3>${e(p.title)}</h3><p>${view(p.path)}</p>
@@ -98,9 +537,9 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
       const upd = () => { focusPicker($('#bn-focus', ed), src, pos, (v) => { pos = v; prev(); }); prev(); };
       const prev = () => ['#bn-prev', '#bn-prev-m'].forEach((s) => { $(s, ed).style.backgroundImage = `url('${A().mediaUrl(src)}')`; $(s, ed).style.backgroundPosition = pos; });
       upd();
-      $('#bn-pick', ed).onclick = async () => { const u = await pickMedia(); if (u) { src = u; pos = '50% 50%'; dirty = true; upd(); } };
-      dropzone($('#bn-drop', ed), async (f) => { try { const it = await upload(f[0], { title: 'Банер ' + p.title }); src = it.url; dirty = true; upd(); } catch (err) { A().toast(err.message); } });
-      $('#bn-save', ed).onclick = async () => { try { await A().api('/api/admin/content/banner', { method: 'PUT', body: { path: p.path, src, pos } }); clean(); A().toast('Банер збережено'); banners(root); } catch (err) { A().toast(err.message); } };
+      $('#bn-pick', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { aspectRatio: '16:9', title: 'Редактор банера', showFocus: true } }); if (u) { src = u; pos = '50% 50%'; setDirty(); upd(); } };
+      dropzone($('#bn-drop', ed), async (f) => { try { const it = await upload(f[0], { title: 'Банер ' + p.title }); src = it.url; setDirty(); upd(); } catch (err) { A().toast(err.message); } });
+      $('#bn-save', ed).onclick = async () => { try { await A().api('/api/admin/content/banner', { method: 'PUT', body: { path: p.path, src, pos } }); clean(); A().toast('Банер збережено'); if (A().refreshCounts) A().refreshCounts(); banners(root); } catch (err) { A().toast(err.message); } };
       const rs = $('#bn-reset', ed); if (rs) rs.onclick = async () => { if (!confirm('Повернути початкове фото банера?')) return; await A().api('/api/admin/content/banner?path=' + encodeURIComponent(p.path), { method: 'DELETE' }); clean(); A().toast('Повернуто'); banners(root); };
     }
   }
@@ -114,6 +553,8 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     const draw = (q = '') => { list.innerHTML = items.filter((p) => !q || (p.title + p.path).toLowerCase().includes(q)).map((p) => `<li><button data-p="${e(p.path)}"><span>${e(p.title)}<small>${e(p.path)}</small></span></button></li>`).join(''); };
     draw(); $('#pg-q', root).oninput = (ev) => draw(ev.target.value.toLowerCase());
     list.onclick = (ev) => { const b = ev.target.closest('[data-p]'); if (b && window.StupeniAdminGuard()) openPage(b.dataset.p); };
+    const fEd = A().takeFocus('editor');
+    if (fEd && fEd.path) setTimeout(() => openPage(fEd.path), 0);
     async function openPage(path) {
       const ed = $('#pg-ed', root); const d = await A().api('/api/admin/content/page?path=' + encodeURIComponent(path));
       const tag = { h1: 'Заголовок', h2: 'Підзаголовок', h3: 'Підзаголовок', p: 'Абзац' };
@@ -124,7 +565,7 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
         return `<div class="x-item" data-id="${it.id}" data-src="${e(src)}" data-pos="${e(ov.pos || '50% 50%')}"><label>${it.type === 'bg' ? 'Фонове фото' : 'Фото'} ${ch}</label><div class="x-img-row"><div class="x-fp"></div><div><button class="btn secondary small" data-pick>Замінити фото</button>${it.type === 'img' ? `<label>Опис (alt)</label><input data-alt value="${e(ov.alt ?? it.alt)}">` : ''}<div class="x-actions"><button class="btn small" data-save>Зберегти</button>${it.override ? '<button class="btn danger small" data-reset>Повернути як було</button>' : ''}</div></div></div></div>`;
       }).join('');
       markDirty(ed);
-      $$('.x-item[data-src]', ed).forEach((box) => { const fp = () => focusPicker($('.x-fp', box), box.dataset.src, box.dataset.pos, (v) => { box.dataset.pos = v; }); fp(); $('[data-pick]', box).onclick = async () => { const u = await pickMedia(); if (u) { box.dataset.src = u; dirty = true; fp(); } }; });
+      $$('.x-item[data-src]', ed).forEach((box) => { const fp = () => focusPicker($('.x-fp', box), box.dataset.src, box.dataset.pos, (v) => { box.dataset.pos = v; }); fp(); $('[data-pick]', box).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото сторінки', showFocus: true } }); if (u) { box.dataset.src = u; setDirty(); fp(); } }; });
       ed.onclick = async (ev) => {
         const box = ev.target.closest('.x-item'); if (!box) return; const id = box.dataset.id;
         try {
@@ -139,7 +580,22 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
   function collection(cfg) {
     return async function (root) {
       const { items } = await A().api(cfg.api);
-      root.innerHTML = `<div class="toolbar"><h2>${cfg.title}</h2><div>${view(cfg.view)} <button class="btn" id="c-new">+ Додати</button></div></div><p class="muted">${cfg.hint} Порядок змінюйте перетягуванням рядків (☰).</p><div id="c-ed" class="panel hidden"></div><ul class="x-sort" id="c-list"></ul>`;
+      let intro = '';
+      if (cfg.intro) {
+        const d = await A().api(cfg.intro.loadApi || cfg.api).catch(() => ({}));
+        intro = d.intro || '';
+      }
+      root.innerHTML = `<div class="toolbar"><h2>${cfg.title}</h2><div>${view(cfg.view)} <button class="btn" id="c-new">+ Додати</button></div></div><p class="muted">${cfg.hint} Порядок змінюйте перетягуванням рядків (☰).</p>${cfg.intro ? `<div class="panel"><label>${cfg.intro.label || 'Вступ'}</label><textarea id="c-intro" rows="7">${e(intro)}</textarea><div class="x-actions"><button class="btn" id="c-intro-save">Зберегти вступ</button></div></div>` : ''}<div id="c-ed" class="panel hidden"></div><ul class="x-sort" id="c-list"></ul>`;
+      if (cfg.intro) {
+        $('#c-intro', root).addEventListener('input', () => { setDirty(); });
+        $('#c-intro-save', root).onclick = async () => {
+          try {
+            await A().api(cfg.intro.saveApi, { method: 'PUT', body: { intro: $('#c-intro', root).value.trim() } });
+            clean();
+            A().toast('Вступ збережено');
+          } catch (err) { A().toast(err.message); }
+        };
+      }
       const list = $('#c-list', root);
       list.innerHTML = items.map((it) => `<li draggable="true" data-id="${it.id}"><span class="x-handle">☰</span>${cfg.thumb(it)}<span class="x-grow"><b>${e(it.title)}</b><small>${cfg.sub(it)}</small></span>${it.visible === false ? '<span class="badge draft">приховано</span>' : ''}<button class="btn secondary small" data-edit>Редагувати</button><button class="btn danger small" data-del>×</button></li>`).join('') || '<p class="muted">Поки порожньо</p>';
       let drag;
@@ -152,12 +608,14 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
         if (ev.target.matches('[data-edit]')) open(it);
       };
       $('#c-new', root).onclick = () => open(null);
+      const fc = A().takeFocus(cfg.tab);
+      if (fc && fc.id) { const hit = items.find((x) => x.id === fc.id); if (hit) setTimeout(() => open(hit), 0); }
       function open(it) {
         const ed = $('#c-ed', root); ed.classList.remove('hidden'); ed.scrollIntoView({ behavior: 'smooth' });
         ed.innerHTML = `<h3>${it ? 'Редагувати' : 'Додати'}</h3>${cfg.form(it || {}, items)}<label class="check"><input type="checkbox" id="f-visible" ${!it || it.visible !== false ? 'checked' : ''}> Показувати на сайті</label><div class="x-actions"><button class="btn" id="f-save">Зберегти</button><button class="btn secondary" id="f-cancel">Скасувати</button></div>`;
         markDirty(ed); cfg.bind && cfg.bind(ed, it || {});
         $('#f-cancel', ed).onclick = () => { if (window.StupeniAdminGuard()) ed.classList.add('hidden'); };
-        $('#f-save', ed).onclick = async () => { try { const body = { ...cfg.read(ed), visible: $('#f-visible', ed).checked }; if (it) await A().api(`${cfg.api}/${it.id}`, { method: 'PUT', body }); else await A().api(cfg.api, { method: 'POST', body }); clean(); A().toast('Збережено'); A().go(cfg.tab); } catch (err) { A().toast(err.message); } };
+        $('#f-save', ed).onclick = async () => { try { const body = { ...cfg.read(ed), visible: $('#f-visible', ed).checked }; if (it) await A().api(`${cfg.api}/${it.id}`, { method: 'PUT', body }); else await A().api(cfg.api, { method: 'POST', body }); clean(); A().toast('Збережено'); A().refreshCounts && A().refreshCounts(); A().go(cfg.tab); } catch (err) { A().toast(err.message); } };
       }
     };
   }
@@ -167,7 +625,7 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     hint: 'Документи на сторінці «Документи»: PDF показуються у переглядачі та картках, фото — карткою. Розділ групує картки.',
     thumb: (it) => `<span class="x-pdf">${/\.pdf$/i.test(it.url) ? 'PDF' : 'IMG'}</span>`, sub: (it) => `${e(it.section || 'Документи')} · ${e(it.url)}`,
     form: (it, items) => { const secs = [...new Set(items.map((x) => x.section).filter(Boolean))]; return `<label>Назва</label><input id="f-title" value="${e(it.title)}"><div class="row"><div><label>Розділ</label><input id="f-section" list="f-secs" value="${e(it.section || secs[0] || '')}"><datalist id="f-secs">${secs.map((s) => `<option value="${e(s)}">`).join('')}</datalist></div><div><label>Примітка (дата, номер)</label><input id="f-note" value="${e(it.note)}"></div></div><label>Файл</label><div class="x-img-row"><input id="f-url" value="${e(it.url)}" placeholder="/data/uploads/…pdf"><button class="btn secondary small" id="f-pickpdf">PDF з медіатеки / завантажити</button><button class="btn secondary small" id="f-pickimg">Фото</button></div>`; },
-    bind: (ed) => { $('#f-pickpdf', ed).onclick = async () => { const u = await pickMedia({ accept: 'pdf' }); if (u) { $('#f-url', ed).value = u; dirty = true; } }; $('#f-pickimg', ed).onclick = async () => { const u = await pickMedia(); if (u) { $('#f-url', ed).value = u; dirty = true; } }; },
+    bind: (ed) => { $('#f-pickpdf', ed).onclick = async () => { const u = await pickMedia({ accept: 'pdf' }); if (u) { $('#f-url', ed).value = u; setDirty(); } }; $('#f-pickimg', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото документа', showFocus: true } }); if (u) { $('#f-url', ed).value = u; setDirty(); } }; },
     read: (ed) => ({ title: v(ed, 'f-title'), section: v(ed, 'f-section'), note: v(ed, 'f-note'), url: v(ed, 'f-url') }),
   });
   const books = collection({
@@ -179,7 +637,7 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
       <label>Обкладинка</label><div class="x-img-row"><input id="f-cover" value="${e(it.cover)}"><button class="btn secondary small" id="f-pick">Обрати / завантажити</button></div>
       <label>Посилання (кнопки «Читати», «Замовити»)</label><div id="f-links">${(it.links || []).concat([{ label: '', url: '' }]).map((l) => `<div class="row x-link"><div><input placeholder="Підпис кнопки" value="${e(l.label)}"></div><div><input placeholder="https://…" value="${e(l.url)}"></div></div>`).join('')}</div><button class="btn ghost small" id="f-addlink">+ посилання</button>
       <div class="row"><div><label class="check"><input type="checkbox" id="f-available" ${it.available ? 'checked' : ''}> Є в наявності на прохідній школи</label></div><div><label>Ціна (необов’язково)</label><input id="f-price" value="${e(it.price)}" placeholder="напр. 350 грн"></div></div>`,
-    bind: (ed) => { $('#f-pick', ed).onclick = async () => { const u = await pickMedia(); if (u) { $('#f-cover', ed).value = u; dirty = true; } }; $('#f-addlink', ed).onclick = () => $('#f-links', ed).insertAdjacentHTML('beforeend', '<div class="row x-link"><div><input placeholder="Підпис кнопки"></div><div><input placeholder="https://…"></div></div>'); },
+    bind: (ed) => { $('#f-pick', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { aspectRatio: '2:3', title: 'Редактор обкладинки книги', showFocus: true } }); if (u) { $('#f-cover', ed).value = u; setDirty(); } }; $('#f-addlink', ed).onclick = () => $('#f-links', ed).insertAdjacentHTML('beforeend', '<div class="row x-link"><div><input placeholder="Підпис кнопки"></div><div><input placeholder="https://…"></div></div>'); },
     read: (ed) => ({ title: v(ed, 'f-title'), author: v(ed, 'f-author'), language: v(ed, 'f-language'), original: v(ed, 'f-original'), description: $('#f-description', ed).value.trim(), cover: v(ed, 'f-cover'), price: v(ed, 'f-price'), available: $('#f-available', ed).checked, links: $$('.x-link', ed).map((r) => { const [a, b] = $$('input', r); return { label: a.value.trim(), url: b.value.trim() }; }).filter((l) => l.url) }),
   });
 
@@ -192,37 +650,248 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
       <label>Опис (1–2 речення)</label><textarea id="f-description" rows="3">${e(it.description)}</textarea>
       <div class="row"><div><label>Посилання</label><input id="f-url" value="${e(it.url)}" placeholder="https://…"></div><div><label>Текст кнопки</label><input id="f-linkLabel" value="${e(it.linkLabel || 'Сайт')}"></div></div>
       <label>Фото / логотип (лише з дозволом на використання)</label><div class="x-img-row"><input id="f-image" value="${e(it.image)}"><button class="btn secondary small" id="f-pick">Обрати / завантажити</button></div>`,
-    bind: (ed) => { $('#f-pick', ed).onclick = async () => { const u = await pickMedia(); if (u) { $('#f-image', ed).value = u; dirty = true; } }; },
+    bind: (ed) => { $('#f-pick', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото школи', showFocus: true } }); if (u) { $('#f-image', ed).value = u; setDirty(); } }; },
     read: (ed) => ({ title: v(ed, 'f-title'), section: $('#f-section', ed).value, country: v(ed, 'f-country'), flag: $('#f-flag', ed).value, description: $('#f-description', ed).value.trim(), url: v(ed, 'f-url'), linkLabel: v(ed, 'f-linkLabel'), image: v(ed, 'f-image') }),
   });
 
   const clubs = collection({
     tab: 'clubs', api: '/api/admin/clubs', title: 'Гуртки та майстер-класи', view: '/about-us/hurtky/',
-    hint: 'Порожні поля «Вік», «Розклад», «Керівник» на сайті показуються як «Інформація уточнюється». Без фото — оформлена заглушка. Абзаци — з нового рядка; підзаголовок — рядок, що починається з «## ».',
+    hint: 'Порожні поля «Вік», «Розклад», «Керівник», «Вартість» на сайті показуються як «Інформація уточнюється». Без фото — оформлена заглушка. Абзаци — з нового рядка; підзаголовок — рядок, що починається з «## ».',
     thumb: (it) => it.image ? `<img class="x-thumb" src="${e(A().mediaUrl(it.image))}" alt="">` : '<span class="x-pdf">✦</span>', sub: (it) => `${e(it.kind || 'Гурток')} · ${e(it.leader || 'керівник уточнюється')}${it.hasPage ? ' · окрема сторінка' : ''}`,
     form: (it) => `<div class="row"><div><label>Назва</label><input id="f-title" value="${e(it.title)}"></div><div><label>Тип</label><select id="f-kind">${['Гурток', 'Майстер-клас', 'Студія', 'Секція'].map((k) => `<option ${(it.kind || 'Гурток') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div></div>
       <label>Коротко (одне речення)</label><input id="f-short" value="${e(it.short)}">
       <label>Опис для списку</label><textarea id="f-description" rows="5">${e(it.description)}</textarea>
       <div class="row"><div><label>Вік</label><input id="f-age" value="${e(it.age)}" placeholder="напр. 7–12 років"></div><div><label>Розклад</label><input id="f-schedule" value="${e(it.schedule)}" placeholder="напр. вт, чт 15:30"></div><div><label>Керівник</label><input id="f-leader" value="${e(it.leader)}"></div></div>
+      <label>Вартість</label><input id="f-price" value="${e(it.price)}" placeholder="напр. 150 грн за заняття, 1000 грн — абонемент на 8 занять">
       <label>Фото</label><div class="x-img-row"><input id="f-image" value="${e(it.image)}"><button class="btn secondary small" id="f-pick">Обрати / завантажити</button></div><div id="f-fp"></div>
       <label>Фото для картки в списку (якщо інше, ніж головне)</label><div class="x-img-row"><input id="f-cardImage" value="${e(it.cardImage)}"><button class="btn secondary small" id="f-pickcard">Обрати</button></div>
       <label>Галерея (показується на окремій сторінці; порядок — стрілками)</label><div id="f-gallery" class="x-gal"></div><button class="btn secondary small" id="f-addgal">+ Додати фото до галереї</button>
       <label class="check"><input type="checkbox" id="f-hasPage" ${it.hasPage ? 'checked' : ''}> Окрема сторінка гуртка</label>
+      <label class="check"><input type="checkbox" id="f-poster" ${it.poster ? 'checked' : ''}> Вертикальний постер — показувати фото повністю, без обрізання</label>
       <div class="row"><div><label>Адреса сторінки (латиницею)</label><input id="f-slug" value="${e(it.slug)}" placeholder="rizba-po-derevu"></div></div>
       <label>Текст окремої сторінки</label><textarea id="f-detail" rows="8">${e(it.detail)}</textarea>`,
-    bind: (ed, it) => { let gal = (it.gallery || []).slice(); ed._gal = () => gal; const drawGal = () => { $('#f-gallery', ed).innerHTML = gal.map((g, i) => `<div class="x-gal-item"><img src="${e(A().mediaUrl(g.url))}" alt=""><div><button type="button" class="btn ghost small" data-g-up="${i}">←</button><button type="button" class="btn ghost small" data-g-down="${i}">→</button><button type="button" class="btn danger small" data-g-del="${i}">×</button></div></div>`).join('') || '<p class="muted">Галерея порожня</p>'; }; drawGal(); $('#f-gallery', ed).onclick = (ev) => { const b = ev.target; const mv = (i, d) => { const j = i + d; if (j < 0 || j >= gal.length) return; [gal[i], gal[j]] = [gal[j], gal[i]]; }; if (b.dataset.gUp) mv(+b.dataset.gUp, -1); else if (b.dataset.gDown) mv(+b.dataset.gDown, 1); else if (b.dataset.gDel) { if (!confirm('Прибрати фото з галереї? (з медіатеки воно не видаляється)')) return; gal.splice(+b.dataset.gDel, 1); } else return; dirty = true; drawGal(); }; $('#f-addgal', ed).onclick = async () => { const u = await pickMedia(); if (u) { gal.push({ label: v(ed, 'f-title'), url: u }); dirty = true; drawGal(); } }; $('#f-pickcard', ed).onclick = async () => { const u = await pickMedia(); if (u) { $('#f-cardImage', ed).value = u; dirty = true; } }; let pos = it.imagePos || '50% 50%'; ed._pos = () => pos; const fp = () => { const s = $('#f-image', ed).value.trim(); if (s) focusPicker($('#f-fp', ed), s, pos, (v) => { pos = v; }); else $('#f-fp', ed).innerHTML = ''; }; fp(); $('#f-pick', ed).onclick = async () => { const u = await pickMedia(); if (u) { $('#f-image', ed).value = u; pos = '50% 50%'; dirty = true; fp(); } }; },
-    read: (ed) => { const t = v(ed, 'f-title'); const slug = (v(ed, 'f-slug') || t).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'hurtok-' + Date.now(); return { title: t, kind: $('#f-kind', ed).value, short: v(ed, 'f-short'), description: $('#f-description', ed).value.trim(), age: v(ed, 'f-age'), schedule: v(ed, 'f-schedule'), leader: v(ed, 'f-leader'), image: v(ed, 'f-image'), imagePos: ed._pos ? ed._pos() : '', hasPage: $('#f-hasPage', ed).checked, slug, detail: $('#f-detail', ed).value.trim(), cardImage: v(ed, 'f-cardImage'), gallery: ed._gal ? ed._gal() : [] }; },
+    bind: (ed, it) => { let gal = (it.gallery || []).slice(); ed._gal = () => gal; const drawGal = () => { $('#f-gallery', ed).innerHTML = gal.map((g, i) => `<div class="x-gal-item"><img src="${e(A().mediaUrl(g.url))}" alt=""><div><button type="button" class="btn ghost small" data-g-up="${i}">←</button><button type="button" class="btn ghost small" data-g-down="${i}">→</button><button type="button" class="btn danger small" data-g-del="${i}">×</button></div></div>`).join('') || '<p class="muted">Галерея порожня</p>'; }; drawGal(); $('#f-gallery', ed).onclick = (ev) => { const b = ev.target; const mv = (i, d) => { const j = i + d; if (j < 0 || j >= gal.length) return; [gal[i], gal[j]] = [gal[j], gal[i]]; }; if (b.dataset.gUp) mv(+b.dataset.gUp, -1); else if (b.dataset.gDown) mv(+b.dataset.gDown, 1); else if (b.dataset.gDel) { if (!confirm('Прибрати фото з галереї? (з медіатеки воно не видаляється)')) return; gal.splice(+b.dataset.gDel, 1); } else return; setDirty(); drawGal(); }; $('#f-addgal', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото галереї', showFocus: false } }); if (u) { gal.push({ label: v(ed, 'f-title'), url: u }); setDirty(); drawGal(); } }; $('#f-pickcard', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { aspectRatio: '4:3', title: 'Редактор фото картки', showFocus: true } }); if (u) { $('#f-cardImage', ed).value = u; setDirty(); } }; let pos = it.imagePos || '50% 50%'; ed._pos = () => pos; const fp = () => { const s = $('#f-image', ed).value.trim(); if (s) focusPicker($('#f-fp', ed), s, pos, (v) => { pos = v; }); else $('#f-fp', ed).innerHTML = ''; }; fp(); $('#f-pick', ed).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор головного фото', showFocus: true } }); if (u) { $('#f-image', ed).value = u; pos = '50% 50%'; setDirty(); fp(); } }; },
+    read: (ed) => { const t = v(ed, 'f-title'); const slug = (v(ed, 'f-slug') || t).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'hurtok-' + Date.now(); return { title: t, kind: $('#f-kind', ed).value, short: v(ed, 'f-short'), description: $('#f-description', ed).value.trim(), age: v(ed, 'f-age'), schedule: v(ed, 'f-schedule'), leader: v(ed, 'f-leader'), price: v(ed, 'f-price'), image: v(ed, 'f-image'), imagePos: ed._pos ? ed._pos() : '', hasPage: $('#f-hasPage', ed).checked, poster: $('#f-poster', ed).checked, slug, detail: $('#f-detail', ed).value.trim(), cardImage: v(ed, 'f-cardImage'), gallery: ed._gal ? ed._gal() : [] }; },
   });
 
-  /* ——— Пошук у вкладці «Медіа» ——— */
-  new MutationObserver(() => {
-    const st = A() && A().state; if (!st || st.tab !== 'media') return;
-    const c = $('#content'); if (!c || $('#x-media-search', c) || !$('.toolbar', c)) return;
-    $('.toolbar', c).insertAdjacentHTML('afterend', '<input class="x-search" id="x-media-search" placeholder="Пошук файлів за назвою…">');
-    $('#x-media-search', c).oninput = (ev) => { const q = ev.target.value.toLowerCase(); $$('.card, tr', c).forEach((el) => { if (el.closest('thead')) return; el.style.display = !q || el.textContent.toLowerCase().includes(q) ? '' : 'none'; }); };
-    const tb = $('.toolbar', c); tb.insertAdjacentHTML('afterend', '<div class="x-drop" id="x-media-drop">Перетягніть фото чи PDF сюди, щоб завантажити (можна кілька)</div>');
-    dropzone($('#x-media-drop', c), async (files) => { for (const f of files) { try { await upload(f); } catch (err) { A().toast(err.message); } } A().toast('Завантажено: ' + files.length); A().go('media'); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  const screens = collection({
+    tab: 'screens', api: '/api/admin/screens-learning/items', title: 'Екрани, гаджети і навчання', view: '/about-us/ekrany-gadzhety-navchannya/',
+    hint: 'Матеріали розділу «Екрани, гаджети і навчання». Картка показує короткий опис і перші 1–2 абзаци тексту, повний текст — на окремій сторінці. Абзаци — з нового рядка; підзаголовок — рядок, що починається з «## ».',
+    intro: { loadApi: '/api/admin/screens-learning', saveApi: '/api/admin/screens-learning/intro', label: 'Вступ до розділу (показується над списком матеріалів)' },
+    thumb: (it) => it.image ? `<img class="x-thumb" src="${e(A().mediaUrl(it.image))}" alt=""${it.imagePos ? ` style="object-position:${e(it.imagePos)}"` : ''}>` : '<span class="x-pdf">✦</span>',
+    sub: (it) => `${e(it.kind || 'Матеріал')} · ${it.lang === 'foreign' ? 'іноземне джерело' : 'українською'}${it.hasPage !== false ? ' · окрема сторінка' : ''}`,
+    form: (it) => `<div class="row"><div><label>Назва</label><input id="f-title" value="${e(it.title)}"></div><div><label>Тип / рубрика</label><input id="f-kind" value="${e(it.kind)}" placeholder="Освіта, Огляд, Дослідження…"></div></div>
+      <div class="row"><div><label>Мова / джерело</label><select id="f-lang"><option value="uk" ${it.lang !== 'foreign' ? 'selected' : ''}>Українською / з українських джерел</option><option value="foreign" ${it.lang === 'foreign' ? 'selected' : ''}>Іноземне джерело</option></select></div><div><label>Адреса сторінки (латиницею)</label><input id="f-slug" value="${e(it.slug)}" placeholder="winchester-college-noutbuky"></div></div>
+      <label>Короткий опис для картки</label><input id="f-short" value="${e(it.short)}">
+      <label>Повний текст окремої сторінки</label><textarea id="f-detail" rows="10">${e(it.detail)}</textarea>
+      <p class="muted">Абзаци — з нового рядка. Підзаголовок — рядок, що починається з «## ».</p>
+      <label>Фото</label><div class="x-img-row"><input id="f-image" value="${e(it.image)}"><button class="btn secondary small" id="f-pick">Обрати / завантажити</button></div><div id="f-fp"></div>
+      <div class="row"><div><label>Посилання на оригінал</label><input id="f-sourceUrl" value="${e(it.sourceUrl)}" placeholder="https://…"></div><div><label>Підпис джерела</label><input id="f-sourceLabel" value="${e(it.sourceLabel)}"></div></div>
+      <label class="check"><input type="checkbox" id="f-hasPage" ${it.hasPage !== false ? 'checked' : ''}> Окрема сторінка «Детальніше»</label>`,
+    bind: (ed, it) => {
+      let pos = it.imagePos || '50% 50%';
+      ed._pos = () => pos;
+      const fp = () => {
+        const s = $('#f-image', ed).value.trim();
+        if (s) focusPicker($('#f-fp', ed), s, pos, (v) => { pos = v; });
+        else $('#f-fp', ed).innerHTML = '';
+      };
+      fp();
+      $('#f-image', ed).addEventListener('input', fp);
+      $('#f-pick', ed).onclick = async () => {
+        const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото матеріалу', showFocus: true } });
+        if (u) { $('#f-image', ed).value = u; pos = '50% 50%'; setDirty(); fp(); }
+      };
+    },
+    read: (ed) => {
+      const title = v(ed, 'f-title');
+      const slug = (v(ed, 'f-slug') || title).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'material-' + Date.now();
+      return { title, kind: v(ed, 'f-kind'), lang: $('#f-lang', ed).value, slug, short: v(ed, 'f-short'), detail: $('#f-detail', ed).value.trim(), image: v(ed, 'f-image'), imagePos: ed._pos ? ed._pos() : '', sourceUrl: v(ed, 'f-sourceUrl'), sourceLabel: v(ed, 'f-sourceLabel'), hasPage: $('#f-hasPage', ed).checked };
+    },
+  });
 
-  window.StupeniAdminExtra = { dashboard, banners, editor, documents, books, schools, clubs };
+  /* ——— Ритм року (слайдшоу на головній) ——— */
+  async function rhythm(root) {
+    const data = await A().api('/api/admin/rhythm');
+    let items = data.items || [];
+    const candidates = data.candidates || [];
+    const fmt = (iso) => {
+      if (!iso) return '';
+      const [y, m, d] = String(iso).slice(0, 10).split('-');
+      return d && m && y ? `${d}.${m}.${y}` : String(iso);
+    };
+    const dateLabel = (it) => {
+      const a = fmt(it.date);
+      const b = fmt(it.dateEnd);
+      if (!a) return it.season || '';
+      return b && b !== a ? `${a} – ${b}` : a;
+    };
+
+    root.innerHTML = `<div class="toolbar">
+        <h2>Ритм року — слайдшоу на головній</h2>
+        <div>${view('/')} <button class="btn" id="r-new">+ Новий слайд</button></div>
+      </div>
+      <p class="muted">Слайди беруться з подій календаря. Тут змінюються назва, дати й фото, порядок показу та склад слайдшоу. Якщо прибрати слайд — подія залишиться в календарі.</p>
+      <div id="r-editor" class="panel hidden"></div>
+      <div class="panel" id="r-add-panel">
+        <label>Додати подію з календаря</label>
+        <div class="x-img-row">
+          <select id="r-cand" style="flex:1;min-width:220px" ${candidates.length ? '' : 'disabled'}>
+            <option value="">${candidates.length ? '— оберіть подію —' : 'Усі події вже у слайдшоу'}</option>
+            ${candidates.map((c) => `<option value="${e(c.id)}">${e(c.title)}${c.date ? ' · ' + fmt(c.date) : ''}</option>`).join('')}
+          </select>
+          <button class="btn secondary" id="r-add" ${candidates.length ? '' : 'disabled'}>Додати до слайдшоу</button>
+        </div>
+      </div>
+      <div id="r-empty" class="panel ${items.length ? 'hidden' : ''}"><p class="muted">Слайдів ще немає. Додайте подію з календаря або створіть новий слайд.</p></div>
+      <ul class="x-sort" id="r-list"></ul>`;
+
+    const list = $('#r-list', root);
+    const draw = () => {
+      list.innerHTML = items.map((it, i) => `<li draggable="true" data-id="${e(it.id)}">
+        <span class="x-handle" title="Перетягніть, щоб змінити порядок">☰</span>
+        <img class="x-slide-thumb" src="${e(A().mediaUrl(it.image))}" alt="">
+        <span class="x-grow"><b>${e(it.title)}</b><small>${e(dateLabel(it))}${it.season ? ' · ' + e(it.season) : ''}</small></span>
+        <span class="badge">${i + 1}</span>
+        <button class="btn ghost small" data-up title="Вище">↑</button>
+        <button class="btn ghost small" data-down title="Нижче">↓</button>
+        <button class="btn secondary small" data-edit>Редагувати</button>
+        <button class="btn danger small" data-remove title="Прибрати зі слайдшоу">×</button>
+      </li>`).join('');
+      $('#r-empty', root).classList.toggle('hidden', items.length > 0);
+    };
+    draw();
+
+    async function saveOrder(ids) {
+      try {
+        const res = await A().api('/api/admin/rhythm/reorder', { method: 'PUT', body: { ids } });
+        items = res.items || items;
+        draw();
+        A().toast('Порядок збережено');
+      } catch (err) {
+        A().toast(err.message);
+      }
+    }
+
+    function move(id, delta) {
+      const i = items.findIndex((x) => x.id === id);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]];
+      draw();
+      saveOrder(items.map((x) => x.id));
+    }
+
+    let drag = null;
+    list.addEventListener('dragstart', (ev) => { drag = ev.target.closest('li'); });
+    list.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      const li = ev.target.closest('li');
+      if (li && drag && li !== drag) {
+        const r = li.getBoundingClientRect();
+        li.parentNode.insertBefore(drag, ev.clientY > r.top + r.height / 2 ? li.nextSibling : li);
+      }
+    });
+    list.addEventListener('drop', () => {
+      if (drag) saveOrder($$('li', list).map((l) => l.dataset.id));
+    });
+
+    list.onclick = async (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn) return;
+      const li = btn.closest('li');
+      const id = li && li.dataset.id;
+      const item = items.find((x) => x.id === id);
+      if (!item) return;
+      if (btn.dataset.edit !== undefined) return openEditor(item);
+      if (btn.dataset.up !== undefined) return move(id, -1);
+      if (btn.dataset.down !== undefined) return move(id, 1);
+      if (btn.dataset.remove !== undefined) {
+        if (!confirm(`Прибрати «${item.title}» зі слайдшоу? Подія залишиться в календарі.`)) return;
+        try {
+          await A().api(`/api/admin/events/${item.id}`, { method: 'PUT', body: { showInRhythm: false } });
+          items = items.filter((x) => x.id !== item.id);
+          draw();
+          A().toast('Прибрано зі слайдшоу');
+        } catch (err) {
+          A().toast(err.message);
+        }
+      }
+    };
+
+    $('#r-add', root).onclick = async () => {
+      const sel = $('#r-cand', root);
+      if (!sel.value) return A().toast('Оберіть подію');
+      try {
+        await A().api(`/api/admin/events/${sel.value}`, { method: 'PUT', body: { showInRhythm: true } });
+        A().toast('Додано до слайдшоу');
+        rhythm(root);
+      } catch (err) {
+        A().toast(err.message);
+      }
+    };
+
+    $('#r-new', root).onclick = () => openEditor(null);
+
+    function openEditor(it) {
+      const ed = $('#r-editor', root);
+      ed.classList.remove('hidden');
+      ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      ed.innerHTML = `<h3>${it ? 'Редагувати слайд' : 'Новий слайд'}</h3>
+        <p class="muted">${it ? 'Це подія з календаря: зміни назви, дат і фото оновляться і в календарі.' : 'Новий слайд створить подію в календарі з тими самими назвою, датами й фото.'}</p>
+        <div class="row">
+          <div><label>Назва</label><input id="r-title" value="${e(it?.title || '')}"></div>
+          <div><label>Дата</label><input id="r-date" type="date" value="${e(it?.date || '')}"></div>
+          <div><label>Дата завершення</label><input id="r-dateEnd" type="date" value="${e(it?.dateEnd || '')}"></div>
+        </div>
+        <label>Фото слайда</label>
+        <div class="x-img-row">
+          <input id="r-image" value="${e(it?.image || '')}" style="flex:1;min-width:220px">
+          <button type="button" class="btn secondary" id="r-pick">Обрати / завантажити</button>
+        </div>
+        <div id="r-prev" class="x-slide-prev"></div>
+        <div class="x-actions">
+          <button class="btn" id="r-save">Зберегти</button>
+          <button class="btn secondary" id="r-cancel">Скасувати</button>
+        </div>`;
+      markDirty(ed);
+      const preview = () => {
+        const url = $('#r-image', ed).value.trim();
+        $('#r-prev', ed).innerHTML = url ? `<img src="${e(A().mediaUrl(url))}" alt="">` : '';
+      };
+      preview();
+      $('#r-image', ed).oninput = preview;
+      $('#r-pick', ed).onclick = async () => {
+        const url = await pickMedia({ allowEdit: true, editorOptions: { aspectRatio: '16:9', title: 'Редактор фото слайда', showFocus: true } });
+        if (url) {
+          $('#r-image', ed).value = url;
+          setDirty();
+          preview();
+        }
+      };
+      $('#r-cancel', ed).onclick = () => { if (window.StupeniAdminGuard()) ed.classList.add('hidden'); };
+      $('#r-save', ed).onclick = async () => {
+        const title = $('#r-title', ed).value.trim();
+        if (!title) return A().toast('Потрібна назва слайда');
+        const body = {
+          title,
+          date: $('#r-date', ed).value,
+          dateEnd: $('#r-dateEnd', ed).value || $('#r-date', ed).value,
+          image: $('#r-image', ed).value.trim(),
+          showInRhythm: true,
+        };
+        try {
+          if (it) await A().api(`/api/admin/events/${it.id}`, { method: 'PUT', body });
+          else await A().api('/api/admin/events', { method: 'POST', body: { ...body, published: true, type: 'holiday' } });
+          clean();
+          A().toast('Збережено');
+          rhythm(root);
+        } catch (err) {
+          A().toast(err.message);
+        }
+      };
+    }
+  }
+
+  window.StupeniAdminExtra = { dashboard, banners, editor, documents, books, schools, clubs, screens, rhythm };
 })();

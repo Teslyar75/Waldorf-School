@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 const { readJson, writeJson, UPLOADS_DIR, ensureDirs } = require('../store');
 
 const FILE = 'media.json';
+const sharp = require('sharp');
 
 function load() {
   return readJson(FILE, { items: [] });
@@ -100,13 +101,72 @@ function createAdminRouter() {
 
   router.delete('/:id', (req, res) => {
     const data = load();
+    const it = data.items.find((m) => m.id === req.params.id);
     const next = data.items.filter((m) => m.id !== req.params.id);
     if (next.length === data.items.length) return res.status(404).json({ error: 'Не знайдено' });
+    if (it) { try { require('../trash').trashPush('Медіа', FILE, it, req.user); } catch (e) { /* ignore */ } }
     save({ items: next });
     res.json({ ok: true });
+  });
+
+  router.post('/edit', async (req, res) => {
+    try {
+      const { url, operations } = req.body;
+      if (!url || !operations) return res.status(400).json({ error: 'Не передано URL або операції' });
+
+      const filename = path.basename(url);
+      const srcPath = path.join(UPLOADS_DIR, filename);
+      if (!fs.existsSync(srcPath)) return res.status(404).json({ error: 'Файл не знайдено на сервері' });
+
+      const ext = path.extname(filename).toLowerCase();
+      const outFilename = `${path.parse(filename).name}-edited-${Date.now()}${ext}`;
+      const outPath = path.join(UPLOADS_DIR, outFilename);
+
+      let pipeline = sharp(srcPath).rotate();
+
+      for (const op of operations) {
+        if (op.type === 'crop') {
+          pipeline = pipeline.extract({ left: Math.round(op.x), top: Math.round(op.y), width: Math.round(op.width), height: Math.round(op.height) });
+        } else if (op.type === 'resize') {
+          pipeline = pipeline.resize({ width: op.width, height: op.height, fit: op.fit || 'inside', withoutEnlargement: op.withoutEnlargement !== false });
+        } else if (op.type === 'flip') {
+          if (op.horizontal) pipeline = pipeline.flop();
+          if (op.vertical) pipeline = pipeline.flip();
+        } else if (op.type === 'rotate') {
+          pipeline = pipeline.rotate(op.angle || 0);
+        }
+      }
+
+      if (ext === '.png') pipeline = pipeline.png({ compressionLevel: 9 });
+      else if (ext === '.webp') pipeline = pipeline.webp({ quality: 82 });
+      else pipeline = pipeline.jpeg({ quality: 85, mozjpeg: true });
+
+      await pipeline.toFile(outPath);
+
+      const data = load();
+      const item = {
+        id: uuidv4(),
+        title: req.body.title || `Edited ${filename}`,
+        url: `/data/uploads/${outFilename}`,
+        caption: req.body.caption || '',
+        childrenOnPhoto: false,
+        gallery: false,
+        frame: 'gallery',
+        document: false,
+        source: 'edit',
+        createdAt: new Date().toISOString(),
+      };
+      data.items.unshift(item);
+      save(data);
+
+      res.status(201).json(item);
+    } catch (err) {
+      console.error('[media/edit]', err);
+      res.status(500).json({ error: err.message || 'Помилка обробки зображення' });
+    }
   });
 
   return router;
 }
 
-module.exports = { createAdminRouter, publicGallery, load };
+module.exports = { createAdminRouter, publicGallery, load, save };

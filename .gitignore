@@ -1,5 +1,6 @@
 # Working / debug artifacts (not part of the public site)
 _debug-header/
+_trash/
 debug.log
 *.bak
 *.bak-*
@@ -15,11 +16,19 @@ Desktop.ini
 node_modules/
 .netlify/
 
-# CMS runtime data
-data/uploads/
+# Робочі копії фото й вихідники — сайт їх не використовує
+# (фото для сайту лежать у wp-content/uploads/ і data/uploads/)
+/teachers/
+/materials/
+
+# CMS runtime data: особисті дані відвідувачів і акаунти — не в репозиторій
 data/users.json
 data/mail-log.json
-.env
-.env.*
 data/contact-messages.json
 data/applications.json
+.env
+.env.*
+
+# Автобекапи та кошик CMS (локальні, не для публікації)
+data/_backups/
+data/_trash.json

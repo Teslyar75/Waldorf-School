@@ -83,8 +83,10 @@ function createAdminRouter() {
 
   router.delete('/:id', (req, res) => {
     const data = load();
+    const it = data.items.find((n) => n.id === req.params.id);
     const next = data.items.filter((n) => n.id !== req.params.id);
     if (next.length === data.items.length) return res.status(404).json({ error: 'Не знайдено' });
+    if (it) { try { require('../trash').trashPush('Новина', FILE, it, req.user); } catch (err) { /* ignore */ } }
     save({ items: next });
     res.json({ ok: true });
   });
