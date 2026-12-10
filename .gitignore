@@ -32,3 +32,5 @@ data/applications.json
 # Автобекапи та кошик CMS (локальні, не для публікації)
 data/_backups/
 data/_trash.json
+data/tuition-access.json
+data/sms-log.json

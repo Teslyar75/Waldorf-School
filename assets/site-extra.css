@@ -200,6 +200,17 @@ main.page .content .cms-hub li { margin: 0; font-size: 0.938vw; }
 /* ---------- Галерея: персикову прямокутну рамку прибрано */
 main .gallery .carousel-cell:not([class*="cms-frame--"])::after,
 main .gallery .cms-frame--gallery::after { display: none; }
+main .gallery .carousel { margin-bottom: 2.8vw; }
+main .gallery .carousel-cell { background: #e0d2a5; z-index: 2; }
+main .gallery .carousel-cell-image,
+main .gallery .carousel-cell > img {
+  opacity: 1 !important;
+  position: relative;
+  z-index: 2;
+}
+main .gallery .flickity-page-dots { bottom: -2.2vw; z-index: 1; }
+main .gallery .flickity-page-dots .dot { opacity: 0.35; }
+main .gallery .flickity-page-dots .dot.is-selected { opacity: 1; }
 
 /* ---------- Мобільні */
 @media only screen and (max-width: 1024px) {
@@ -244,6 +255,12 @@ main.page .content:has(> .breadcrumbs:only-child) { min-height: 0; padding-botto
 .levels .level-photo .st-cover { display: block; aspect-ratio: 2/3; width: 100%; max-width: 20vw; margin: 0 auto; }
 .levels .level-photo .st-cover img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; box-shadow: 0 .4vw 1.6vw rgba(52, 53, 55, .28), 0 .1vw .3vw rgba(52, 53, 55, .2); -webkit-mask: none; mask: none; }
 .st-book-placeholder { aspect-ratio: 2/3; max-width: 20vw; margin: 0 auto; display: grid; place-items: center; padding: 2vw; text-align: center; background: #e0d2a5; color: #343537; font-family: BaarLemuria, Georgia, serif; font-size: 1.4vw; border-radius: 3px; box-shadow: 0 .4vw 1.6vw rgba(52, 53, 55, .2); background-image: linear-gradient(90deg, rgba(0,0,0,.08) 0 4%, transparent 4%); }
+.st-book-show { width: min(720px, 100%); margin: 3vw auto 1vw; text-align: center; }
+.st-book-show__frame { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #efe4d4; overflow: hidden; }
+.st-book-show__frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .7s ease; }
+.st-book-show__frame img.is-on { opacity: 1; }
+.st-book-show figcaption { margin: 1.1rem 0 0; font-family: BaarLemuria, Georgia, serif; font-size: 1.35vw; line-height: 1.35; color: #343537; }
+@media (max-width: 768px) { .st-book-show figcaption { font-size: 4.2vw; } }
 @media (max-width: 768px) {
   .st-intro { max-width: 90vw; }
   .levels .level-photo .st-cover, .st-book-placeholder { max-width: 52vw; }
@@ -905,3 +922,36 @@ main.page .banner {
   main .news-list .new img { aspect-ratio: 16 / 10; }
 }
 
+
+
+/* Картка заявки росте разом із текстом вартості, персикова підкладка тягнеться за нею. */
+main .st-page.levels,
+main .levels.st-page {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+main .st-page .st-formcard {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  -webkit-mask-box-image: var(--st-torn-mask) 30 fill / 22px stretch;
+  mask-border: var(--st-torn-mask) 30 fill / 22px stretch;
+}
+main .st-page .st-formcard .st-tuition {
+  display: block;
+  height: auto;
+  margin: 0 0 1.4em;
+  text-transform: none;
+}
+main .st-page .st-formcard .st-tuition p,
+main .st-page .st-formcard .st-tuition li {
+  margin: 0 0 .75em;
+  text-transform: none;
+  font-size: clamp(15px, 1vw, 19px);
+  line-height: 1.6;
+  white-space: normal;
+}
+main .st-page .st-formcard .st-tuition ul { margin: .2em 0 1em; padding-left: 1.3em; }

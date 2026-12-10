@@ -3,12 +3,18 @@ const { v4: uuidv4 } = require('uuid');
 const { readJson, writeJson } = require('../store');
 
 const FILE = 'staff.json';
+function cleanPos(v) {
+  const s = String(v || "").replace(/[^0-9.% ]/g, " ").replace(/\s+/g, " ").trim();
+  return /^\d{1,3}% \d{1,3}%$/.test(s) ? s : "";
+}
+
 const load = () => readJson(FILE, { items: [] });
 const pick = (b, prev = {}) => ({
   name: String(b.name ?? prev.name ?? '').trim(),
   role: String(b.role ?? prev.role ?? '').trim(),
   qualification: String(b.qualification ?? prev.qualification ?? '').trim(),
   photo: String(b.photo ?? prev.photo ?? '').trim(),
+  photoPos: b.photoPos !== undefined ? cleanPos(b.photoPos) : String(prev.photoPos || ''),
   order: Number(b.order ?? prev.order ?? 0) || 0,
   visible: b.visible !== undefined ? !!b.visible : prev.visible !== false,
 });

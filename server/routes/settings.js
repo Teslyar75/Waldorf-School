@@ -2,13 +2,24 @@ const express = require('express');
 const { readJson, writeJson } = require('../store');
 
 const FILE = 'settings.json';
+const PAPER = '#f1bd98';
+const FRAME = '#f1bd98';
+
+function cleanHex(v, fallback) {
+  const s = String(v || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
+}
 
 function load() {
-  return readJson(FILE, {
+  const data = readJson(FILE, {
     phone: '+380 48 799-70-24',
     address: "Україна 65104, м. Одеса, вул. Сім'ї Глодан, 31-А (колишня вул. Ільфа та Петрова)",
     siteTitle: 'Ступені — Вальдорфський ліцей і дитячий садок',
   });
+  data.paperColor = cleanHex(data.paperColor, PAPER);
+  data.frameColor = cleanHex(data.frameColor, FRAME);
+  if (!data.email) data.email = 'stupeni@waldorf-school.org';
+  return data;
 }
 
 function save(data) {
@@ -24,11 +35,12 @@ function createAdminRouter() {
 
   router.put('/', (req, res) => {
     const prev = load();
-    const next = {
-      phone: req.body.phone ?? prev.phone,
-      address: req.body.address ?? prev.address,
-      siteTitle: req.body.siteTitle ?? prev.siteTitle,
-    };
+    const next = { ...prev };
+    if (req.body.phone !== undefined) next.phone = String(req.body.phone).slice(0, 80);
+    if (req.body.address !== undefined) next.address = String(req.body.address).slice(0, 400);
+    if (req.body.siteTitle !== undefined) next.siteTitle = String(req.body.siteTitle).slice(0, 200);
+    if (req.body.paperColor !== undefined) next.paperColor = cleanHex(req.body.paperColor, prev.paperColor);
+    if (req.body.frameColor !== undefined) next.frameColor = cleanHex(req.body.frameColor, prev.frameColor);
     save(next);
     res.json(next);
   });

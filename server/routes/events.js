@@ -3,6 +3,11 @@ const { v4: uuidv4 } = require('uuid');
 const { readJson, writeJson } = require('../store');
 
 const FILE = 'events.json';
+function cleanPos(v) {
+  const s = String(v || "").replace(/[^0-9.% ]/g, " ").replace(/\s+/g, " ").trim();
+  return /^\d{1,3}% \d{1,3}%$/.test(s) ? s : "";
+}
+
 
 function load() {
   return readJson(FILE, { items: [] });
@@ -126,6 +131,7 @@ function createAdminRouter() {
       grades: req.body.grades || '',
       responsible: req.body.responsible || '',
       image: req.body.image || './wp-content/themes/waldorf/images/no-image.png',
+      imagePos: cleanPos(req.body.imagePos),
       order: Number.isFinite(Number(req.body.order)) ? Number(req.body.order) : data.items.length,
       published: req.body.published !== false,
       showInRhythm: req.body.showInRhythm !== false,
@@ -157,6 +163,7 @@ function createAdminRouter() {
       grades: req.body.grades ?? prev.grades,
       responsible: req.body.responsible ?? prev.responsible,
       image: req.body.image ?? prev.image,
+      imagePos: req.body.imagePos !== undefined ? cleanPos(req.body.imagePos) : (prev.imagePos || ''),
       order: req.body.order !== undefined ? Number(req.body.order) : prev.order,
       published: req.body.published !== undefined ? !!req.body.published : prev.published,
       showInRhythm,

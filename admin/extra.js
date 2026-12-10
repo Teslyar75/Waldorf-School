@@ -134,9 +134,11 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
       ov.innerHTML = `<div class="x-modal-box x-img-editor-box">
         <div class="toolbar"><h3>${e(title)}</h3><div class="x-ie-tools"><button class="btn ghost small" data-ie-undo title="Скасувати (Ctrl+Z)">↶</button><button class="btn ghost small" data-ie-redo title="Повторити (Ctrl+Y)">↷</button><span class="x-ie-sep"></span><button class="btn ghost small" data-ie-fit>Вписати</button><button class="btn ghost small" data-ie-fill>Заповнити</button><span class="x-ie-sep"></span><button class="btn ghost small" data-ie-rotate-l title="Повернути ліворуч">↺</button><button class="btn ghost small" data-ie-rotate-r title="Повернути праворуч">↻</button><span class="x-ie-sep"></span><button class="btn ghost small" data-ie-flip-h title="Віддзеркалити по горизонталі">↔</button><button class="btn ghost small" data-ie-flip-v title="Віддзеркалити по вертикалі">↕</button></div><button class="btn secondary" data-x>Закрити</button></div>
         <div class="x-ie-image-wrap">
-          <img class="x-ie-image" src="" alt="">
-          <div class="x-ie-crop-overlay"><div class="x-ie-crop-box"><div class="x-ie-crop-handle nw"></div><div class="x-ie-crop-handle ne"></div><div class="x-ie-crop-handle sw"></div><div class="x-ie-crop-handle se"></div><div class="x-ie-crop-handle n"></div><div class="x-ie-crop-handle s"></div><div class="x-ie-crop-handle w"></div><div class="x-ie-crop-handle e"></div></div></div>
-          ${showFocus ? '<div class="x-ie-focus-marker" title="Точка фокусу (центр інтересу)"></div>' : ''}
+          <div class="x-ie-stage">
+            <img class="x-ie-image" src="" alt="">
+            <div class="x-ie-crop-overlay"><div class="x-ie-crop-box"><div class="x-ie-crop-handle nw"></div><div class="x-ie-crop-handle ne"></div><div class="x-ie-crop-handle sw"></div><div class="x-ie-crop-handle se"></div><div class="x-ie-crop-handle n"></div><div class="x-ie-crop-handle s"></div><div class="x-ie-crop-handle w"></div><div class="x-ie-crop-handle e"></div></div></div>
+            ${showFocus ? '<div class="x-ie-focus-marker" title="Точка фокусу (центр інтересу)"></div>' : ''}
+          </div>
         </div>
         <div class="x-ie-info"><span class="x-ie-dims"></span><span class="x-ie-zoom">100%</span><span class="x-ie-hint">Shift — зберегти пропорції · Alt — від центру · Колесо — масштаб</span></div>
         <div class="x-ie-presets"><label>Швидкі пропорції: </label><select class="x-ie-ratio"><option value="free">Вільні</option><option value="16:9">16:9 (банер)</option><option value="4:3">4:3</option><option value="1:1">1:1 (квадрат)</option><option value="3:4">3:4 (портрет)</option><option value="9:16">9:16 (сторіз)</option></select></div>
@@ -207,14 +209,16 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
         if (flipH || flipV) transforms.push(`scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`);
         imageEl.style.transform = transforms.join(' ') || 'none';
         imageEl.style.transformOrigin = 'center center';
-        imageEl.style.width = displayW + 'px';
-        imageEl.style.height = displayH + 'px';
+        const stage = $('.x-ie-stage', ov);
+        stage.style.width = displayW + 'px';
+        stage.style.height = displayH + 'px';
+        imageEl.style.width = '100%';
+        imageEl.style.height = '100%';
 
-        // Make overlay match image size/position exactly
-        overlay.style.width = displayW + 'px';
-        overlay.style.height = displayH + 'px';
-        overlay.style.left = (wrap.clientWidth - displayW) / 2 + 'px';
-        overlay.style.top = (wrap.clientHeight - displayH) / 2 + 'px';
+        overlay.style.width = '100%';
+        overlay.style.height = '100%';
+        overlay.style.left = '0';
+        overlay.style.top = '0';
 
         // Crop box position (relative to overlay = image)
         const cw = crop.w * zoom;
@@ -228,10 +232,8 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
         cropBox.style.height = ch + 'px';
 
         if (focusMarker) {
-          const fx = (displayW / 2) + (focusPos.x / 100 - 0.5) * iw * zoom;
-          const fy = (displayH / 2) + (focusPos.y / 100 - 0.5) * ih * zoom;
-          focusMarker.style.left = fx + 'px';
-          focusMarker.style.top = fy + 'px';
+          focusMarker.style.left = focusPos.x + '%';
+          focusMarker.style.top = focusPos.y + '%';
         }
 
         dimsEl.textContent = `${Math.round(crop.w)} × ${Math.round(crop.h)} px`;
@@ -344,8 +346,11 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
           crop.x = Math.max(-iw / 2 + crop.w / 2, Math.min(iw / 2 - crop.w / 2, dragState.startCrop.x + dx));
           crop.y = Math.max(-ih / 2 + crop.h / 2, Math.min(ih / 2 - crop.h / 2, dragState.startCrop.y + dy));
         } else if (dragState.type === 'focus') {
-          focusPos.x = Math.max(0, Math.min(100, dragState.startFocus.x + (dx / (iw / 100))));
-          focusPos.y = Math.max(0, Math.min(100, dragState.startFocus.y + (dy / (ih / 100))));
+          const r = imageEl.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            focusPos.x = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+            focusPos.y = Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100));
+          }
         }
         render();
       }
@@ -544,6 +549,186 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     }
   }
 
+  function carouselPanel(car) {
+    const n = (car.slides || []).length;
+    return `<div class="x-item x-carousel" data-carousel="${e(car.id)}" data-kind="${e(car.kind)}">
+      <label>Карусель «${e(car.label || 'Карусель')}» <span class="badge" data-count>${n} фото</span></label>
+      <p class="muted">${car.kind === 'events' ? 'Слайди беруться з календаря. Нове фото з’являється одразу і окремим рядком у календарі. Ліміту кількості немає.' : 'Скільки фото збережено — стільки слайдів на сайті. Ліміту немає.'}</p>
+      <ul class="x-sort" data-rows></ul>
+      <div class="x-actions"><button type="button" class="btn secondary" data-add>Додати фото</button>${car.custom ? '<button type="button" class="btn danger" data-reset-car>Повернути як було</button>' : ''}</div>
+    </div>`;
+  }
+
+  function bindPhotoCarousel(box, path, car) {
+    let slides = (car.slides || []).map((s) => ({ src: s.src, alt: s.alt || '', title: s.title || '', pos: s.pos || '' }));
+    const rows = $('[data-rows]', box);
+    const draw = () => {
+      const badge = $('[data-count]', box);
+      if (badge) badge.textContent = slides.length + ' фото';
+      rows.innerHTML = slides.map((s, i) => `<li>
+        <img class="x-slide-thumb" src="${e(A().mediaUrl(s.src))}" alt="">
+        <input data-alt="${i}" value="${e(s.alt)}" placeholder="Підпис" style="flex:1;min-width:140px">
+        <button type="button" class="btn ghost small" data-up="${i}" title="Вище">↑</button>
+        <button type="button" class="btn ghost small" data-down="${i}" title="Нижче">↓</button>
+        <button type="button" class="btn secondary small" data-swap="${i}">Замінити</button>
+        <button type="button" class="btn danger small" data-del="${i}" title="Прибрати">×</button>
+      </li>`).join('') || '<li><span class="muted">Фото ще немає</span></li>';
+    };
+    const persist = async () => {
+      const res = await A().api('/api/admin/content/carousel', { method: 'PUT', body: { path, id: car.id, slides } });
+      slides = res.slides || slides;
+      car.custom = true;
+      draw();
+      A().toast('Збережено фото: ' + slides.length);
+    };
+    draw();
+    rows.addEventListener('change', (ev) => {
+      const input = ev.target.closest('[data-alt]');
+      if (!input) return;
+      slides[+input.dataset.alt].alt = input.value;
+      persist().catch((err) => A().toast(err.message));
+    });
+    rows.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      const i = +((b.dataset.up ?? b.dataset.down ?? b.dataset.swap ?? b.dataset.del) || 0);
+      try {
+        if (b.dataset.up !== undefined) {
+          if (i <= 0) return;
+          [slides[i - 1], slides[i]] = [slides[i], slides[i - 1]];
+          draw();
+          await persist();
+        } else if (b.dataset.down !== undefined) {
+          if (i >= slides.length - 1) return;
+          [slides[i + 1], slides[i]] = [slides[i], slides[i + 1]];
+          draw();
+          await persist();
+        } else if (b.dataset.del !== undefined) {
+          slides.splice(i, 1);
+          draw();
+          await persist();
+        } else if (b.dataset.swap !== undefined) {
+          const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото каруселі', showFocus: true } });
+          if (!u) return;
+          slides[i].src = u;
+          draw();
+          await persist();
+        }
+      } catch (err) { A().toast(err.message); }
+    });
+    $('[data-add]', box).onclick = async () => {
+      const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото каруселі', showFocus: true } });
+      if (!u) return;
+      slides.push({ src: u, alt: '', title: '', pos: '50% 50%' });
+      draw();
+      try { await persist(); } catch (err) { A().toast(err.message); }
+    };
+    const reset = $('[data-reset-car]', box);
+    if (reset) reset.onclick = async () => {
+      if (!confirm('Повернути початкові фото цієї каруселі?')) return;
+      try {
+        await A().api(`/api/admin/content/carousel?path=${encodeURIComponent(path)}&id=${encodeURIComponent(car.id)}`, { method: 'DELETE' });
+        A().toast('Повернуто');
+        const d = await A().api('/api/admin/content/page?path=' + encodeURIComponent(path));
+        const fresh = (d.carousels || []).find((c) => c.id === car.id);
+        slides = (fresh && fresh.slides || []).map((s) => ({ src: s.src, alt: s.alt || '', title: s.title || '', pos: s.pos || '' }));
+        car.custom = false;
+        reset.remove();
+        draw();
+      } catch (err) { A().toast(err.message); }
+    };
+  }
+
+  async function bindEventCarousel(box, car) {
+    let items = [];
+    const rows = $('[data-rows]', box);
+    const draw = () => {
+      const badge = $('[data-count]', box);
+      if (badge) badge.textContent = items.length + ' фото';
+      rows.innerHTML = items.map((it, i) => `<li>
+        <img class="x-slide-thumb" src="${e(A().mediaUrl(it.image))}" alt="">
+        <span class="x-grow"><b>${e(it.title || 'Без назви')}</b></span>
+        <button type="button" class="btn ghost small" data-up="${i}">↑</button>
+        <button type="button" class="btn ghost small" data-down="${i}">↓</button>
+        <button type="button" class="btn danger small" data-del="${e(it.id)}" title="Прибрати зі слайдшоу">×</button>
+      </li>`).join('') || '<li><span class="muted">Слайдів немає</span></li>';
+    };
+    const load = async () => {
+      const data = await A().api('/api/admin/rhythm');
+      items = data.items || [];
+      draw();
+    };
+    await load();
+    rows.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      try {
+        if (b.dataset.del) {
+          await A().api(`/api/admin/events/${b.dataset.del}`, { method: 'PUT', body: { showInRhythm: false } });
+          items = items.filter((x) => x.id !== b.dataset.del);
+          draw();
+          A().toast('Прибрано зі слайдшоу. У календарі подія лишилась.');
+          return;
+        }
+        const i = +(b.dataset.up ?? b.dataset.down);
+        const j = b.dataset.up !== undefined ? i - 1 : i + 1;
+        if (j < 0 || j >= items.length) return;
+        [items[i], items[j]] = [items[j], items[i]];
+        draw();
+        await A().api('/api/admin/rhythm/reorder', { method: 'PUT', body: { ids: items.map((x) => x.id) } });
+      } catch (err) { A().toast(err.message); }
+    });
+    $('[data-add]', box).onclick = async () => {
+      const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото слайда', showFocus: true } });
+      if (!u) return;
+      try {
+        await A().api('/api/admin/events', { method: 'POST', body: { title: 'Новий слайд', image: u, showInRhythm: true, published: true, type: 'holiday' } });
+        A().toast('Фото додано в ритм року і в календар');
+        await load();
+      } catch (err) { A().toast(err.message); }
+    };
+  }
+
+  function blocksPanel() {
+    return '<div class="x-item" id="x-blocks"><label>Додаткові блоки</label><p class="muted">Можна додати розділ, фото або новинне вікно і прибрати будь-який блок. Підкладка розтягується під новий вміст.</p><div id="x-block-list"></div><div class="x-actions"><button type="button" class="btn secondary" data-add-block="text">+ Розділ</button><button type="button" class="btn secondary" data-add-block="photo">+ Фото-розділ</button><button type="button" class="btn secondary" data-add-block="news">+ Новинне вікно</button></div></div>';
+  }
+  function bindPageBlocks(ed, path, layout) {
+    let blocks = (layout.blocks || []).map((b) => Object.assign({}, b));
+    let hidden = (layout.hidden || []).slice();
+    const list = $('#x-block-list', ed);
+    const draw = () => {
+      list.innerHTML = blocks.map((b, i) => {
+        const kind = b.type === 'news' ? 'Новинне вікно' : b.type === 'photo' ? 'Фото-розділ' : 'Розділ';
+        const photo = b.type === 'text' ? '' : '<div class="x-img-row"><input data-bsrc value="' + e(b.src) + '" placeholder="Адреса фото"><button type="button" class="btn secondary small" data-bpick>Обрати</button></div>';
+        const news = b.type === 'news' ? '<input data-bdate type="date" value="' + e(b.date) + '"><input data-bhref value="' + e(b.href) + '" placeholder="/news/ або https://">' : '';
+        return '<div class="x-sub" data-bi="' + i + '"><label>' + kind + ' ' + (i + 1) + '</label><input data-btitle value="' + e(b.title) + '" placeholder="Заголовок">' + photo + news + '<textarea data-btext rows="3" placeholder="Текст">' + e(b.text) + '</textarea><div class="x-actions"><button type="button" class="btn small" data-bsave>Зберегти</button><button type="button" class="btn danger small" data-bdel>Прибрати</button></div></div>';
+      }).join('') || '<p class="muted">Додаткових блоків ще немає.</p>';
+    };
+    const save = async () => {
+      const res = await A().api('/api/admin/content/layout', { method: 'PUT', body: { path, hidden, blocks } });
+      blocks = res.blocks || blocks;
+      hidden = res.hidden || hidden;
+      A().toast('Блоків на сторінці: ' + blocks.length);
+    };
+    ed._toggleHidden = async (id) => { hidden = hidden.includes(id) ? hidden.filter((x) => x !== id) : hidden.concat(id); await save(); };
+    draw();
+    list.addEventListener('click', async (ev) => {
+      const box = ev.target.closest('[data-bi]'); if (!box) return;
+      const i = +box.dataset.bi; const b = blocks[i]; if (!b) return;
+      try {
+        if (ev.target.matches('[data-bdel]')) { blocks.splice(i, 1); draw(); await save(); return; }
+        if (ev.target.matches('[data-bpick]')) { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Фото блоку' } }); if (u) { b.src = u; const input = $('[data-bsrc]', box); if (input) input.value = u; } return; }
+        if (ev.target.matches('[data-bsave]')) { b.title = $('[data-btitle]', box).value; b.text = $('[data-btext]', box).value; const src = $('[data-bsrc]', box); if (src) b.src = src.value.trim(); const date = $('[data-bdate]', box); if (date) b.date = date.value; const href = $('[data-bhref]', box); if (href) b.href = href.value.trim(); await save(); }
+      } catch (err) { A().toast(err.message); }
+    });
+    ed.addEventListener('click', async (ev) => {
+      const kind = ev.target.dataset.addBlock; if (!kind) return;
+      blocks.push({ id: 'b' + Date.now(), type: kind, title: kind === 'news' ? 'Новина' : 'Новий розділ', text: '', src: '', alt: '', date: '', href: '' });
+      draw();
+      try { await save(); } catch (err) { A().toast(err.message); }
+    });
+  }
+
   /* ——— Редактор сторінок ——— */
   async function editor(root) {
     const { items } = await A().api('/api/admin/content/pages');
@@ -558,18 +743,29 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     async function openPage(path) {
       const ed = $('#pg-ed', root); const d = await A().api('/api/admin/content/page?path=' + encodeURIComponent(path));
       const tag = { h1: 'Заголовок', h2: 'Підзаголовок', h3: 'Підзаголовок', p: 'Абзац' };
-      ed.innerHTML = `<div class="toolbar"><h3>${e(path)}</h3>${view(path)}</div>` + d.items.map((it) => {
-        const ov = it.override || {}; const ch = it.override ? '<span class="badge pub">змінено</span>' : '';
-        if (it.type === 'text') return `<div class="x-item" data-id="${it.id}"><label>${tag[it.tag] || it.tag} ${ch}</label><textarea rows="${it.tag === 'p' ? 4 : 2}">${e(ov.html ?? it.html)}</textarea><div class="x-actions"><button class="btn small" data-save>Зберегти</button>${it.override ? '<button class="btn danger small" data-reset>Повернути як було</button>' : ''}</div></div>`;
+      const calPage = String(path).replace(/\/+$/, "") === "/nash-kalendar";
+      ed.innerHTML = `<div class="toolbar"><h3>${e(path)}</h3>${view(path)}</div>` + (calPage ? `<p class="muted">Події календаря — у вкладці «Календар». Кількість подій не обмежена: кнопка «+ Подія» додає рядок, «×» прибирає. Тут можна змінити заголовки й тексти самої сторінки.</p><p><button type="button" class="btn secondary" id="cal-go-events">Редагувати події</button></p>` : "") + (d.carousels || []).map(carouselPanel).join('') + blocksPanel() + d.items.map((it) => {
+        const ov = it.override || {}; const ch = (it.override ? '<span class="badge pub">змінено</span>' : '') + (it.removed ? '<span class="badge draft">приховано</span>' : '');
+        if (it.type === 'text') return `<div class="x-item" data-id="${it.id}"><label>${tag[it.tag] || it.tag} ${ch}</label><textarea rows="${it.tag === 'p' ? 4 : 2}">${e(ov.html ?? it.html)}</textarea><div class="x-actions"><button class="btn small" data-save>Зберегти</button>${it.override ? '<button class="btn danger small" data-reset>Повернути як було</button>' : ''}${it.removed ? '<button type="button" class="btn small" data-hide>Повернути блок</button>' : '<button type="button" class="btn danger small" data-hide>Прибрати блок</button>'}</div></div>`;
         const src = ov.src || it.src;
-        return `<div class="x-item" data-id="${it.id}" data-src="${e(src)}" data-pos="${e(ov.pos || '50% 50%')}"><label>${it.type === 'bg' ? 'Фонове фото' : 'Фото'} ${ch}</label><div class="x-img-row"><div class="x-fp"></div><div><button class="btn secondary small" data-pick>Замінити фото</button>${it.type === 'img' ? `<label>Опис (alt)</label><input data-alt value="${e(ov.alt ?? it.alt)}">` : ''}<div class="x-actions"><button class="btn small" data-save>Зберегти</button>${it.override ? '<button class="btn danger small" data-reset>Повернути як було</button>' : ''}</div></div></div></div>`;
+        return `<div class="x-item" data-id="${it.id}" data-src="${e(src)}" data-pos="${e(ov.pos || '50% 50%')}"><label>${it.type === 'bg' ? 'Фонове фото' : 'Фото'} ${ch}</label><div class="x-img-row"><div class="x-fp"></div><div><button class="btn secondary small" data-pick>Замінити фото</button>${it.type === 'img' ? `<label>Опис (alt)</label><input data-alt value="${e(ov.alt ?? it.alt)}">` : ''}<div class="x-actions"><button class="btn small" data-save>Зберегти</button>${it.override ? '<button class="btn danger small" data-reset>Повернути як було</button>' : ''}${it.removed ? '<button type="button" class="btn small" data-hide>Повернути блок</button>' : '<button type="button" class="btn danger small" data-hide>Прибрати блок</button>'}</div></div></div></div>`;
       }).join('');
       markDirty(ed);
+      const calGo = $('#cal-go-events', ed);
+      if (calGo) calGo.onclick = () => A().go('events');
       $$('.x-item[data-src]', ed).forEach((box) => { const fp = () => focusPicker($('.x-fp', box), box.dataset.src, box.dataset.pos, (v) => { box.dataset.pos = v; }); fp(); $('[data-pick]', box).onclick = async () => { const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото сторінки', showFocus: true } }); if (u) { box.dataset.src = u; setDirty(); fp(); } }; });
+      for (const car of d.carousels || []) {
+        const box = $(`.x-carousel[data-carousel="${car.id}"]`, ed);
+        if (!box) continue;
+        if (car.kind === 'events') await bindEventCarousel(box, car);
+        else bindPhotoCarousel(box, path, car);
+      }
+      bindPageBlocks(ed, path, d.layout || { hidden: [], blocks: [] });
       ed.onclick = async (ev) => {
         const box = ev.target.closest('.x-item'); if (!box) return; const id = box.dataset.id;
         try {
           if (ev.target.matches('[data-save]')) { const body = { path, id }; const ta = $('textarea', box); if (ta) body.html = ta.value; else { body.src = box.dataset.src.replace(/^(\.\.\/|\.\/)+/, '/'); body.pos = box.dataset.pos; const a = $('[data-alt]', box); if (a) body.alt = a.value; } await A().api('/api/admin/content/page', { method: 'PUT', body }); clean(); A().toast('Збережено'); openPage(path); }
+          if (ev.target.matches('[data-hide]')) { const back = ev.target.textContent.indexOf('Повернути') === 0; if (!confirm(back ? 'Повернути цей блок на сторінку?' : 'Прибрати цей блок зі сторінки?')) return; await ed._toggleHidden(id); clean(); openPage(path); return; }
           if (ev.target.matches('[data-reset]')) { if (!confirm('Повернути початковий вміст цього елемента?')) return; await A().api(`/api/admin/content/page?path=${encodeURIComponent(path)}&id=${id}`, { method: 'DELETE' }); clean(); A().toast('Повернуто'); openPage(path); }
         } catch (err) { A().toast(err.message); }
       };
@@ -729,7 +925,7 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
 
     root.innerHTML = `<div class="toolbar">
         <h2>Ритм року — слайдшоу на головній</h2>
-        <div>${view('/')} <button class="btn" id="r-new">+ Новий слайд</button></div>
+        <div>${view('/')} <button class="btn secondary" id="r-photo">Додати фото</button> <button class="btn" id="r-new">+ Новий слайд</button></div>
       </div>
       <p class="muted">Слайди беруться з подій календаря. Тут змінюються назва, дати й фото, порядок показу та склад слайдшоу. Якщо прибрати слайд — подія залишиться в календарі.</p>
       <div id="r-editor" class="panel hidden"></div>
@@ -832,6 +1028,15 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     };
 
     $('#r-new', root).onclick = () => openEditor(null);
+    $('#r-photo', root).onclick = async () => {
+      const u = await pickMedia({ allowEdit: true, editorOptions: { title: 'Редактор фото слайда', showFocus: true } });
+      if (!u) return;
+      try {
+        await A().api('/api/admin/events', { method: 'POST', body: { title: 'Новий слайд', image: u, showInRhythm: true, published: true, type: 'holiday' } });
+        A().toast('Фото додано');
+        rhythm(root);
+      } catch (err) { A().toast(err.message); }
+    };
 
     function openEditor(it) {
       const ed = $('#r-editor', root);
@@ -893,5 +1098,5 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 
     }
   }
 
-  window.StupeniAdminExtra = { dashboard, banners, editor, documents, books, schools, clubs, screens, rhythm };
+  window.StupeniAdminExtra = { dashboard, banners, editor, documents, books, schools, clubs, screens, rhythm, focusPicker, openImageEditor, pickMedia };
 })();

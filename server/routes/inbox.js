@@ -10,7 +10,7 @@ const FIELDS = {
 };
 const REQUIRED = {
   contact: [['your-name'], ['your-tel', 'your-email']],
-  applications: [['childName'], ['parentName'], ['phone'], ['consent']],
+  applications: [['childName'], ['parentName'], ['phone'], ['email'], ['consent']],
 };
 const hits = new Map();
 
@@ -30,6 +30,9 @@ function createPublicHandler(kind) {
     for (const group of REQUIRED[kind]) {
       if (!group.some((f) => item[f])) return res.status(400).json({ error: 'Заповніть обов’язкові поля.' });
     }
+    if (kind === 'applications' && item.consent !== 'yes') {
+      return res.status(400).json({ error: 'Потрібна згода з політикою конфіденційності та обробкою персональних даних.' });
+    }
     const data = load(kind);
     data.items.unshift(item);
     writeJson(FILES[kind], data);
@@ -40,12 +43,32 @@ function createPublicHandler(kind) {
         await sendMail({ to: process.env.SCHOOL_NOTIFY_EMAIL, subject: kind === 'contact' ? 'Нове звернення з сайту' : 'Нова заявка на вступ', text: JSON.stringify(item, null, 2) });
       }
     } catch (e) { console.warn('[inbox] mail failed:', e.message); }
-    res.status(201).json({ ok: true, message: kind === 'contact' ? 'Дякуємо! Ми зв’яжемося з вами.' : 'Заявку отримано. Ми зв’яжемося з вами найближчим часом.' });
+    let extra = {};
+    if (kind === 'applications') {
+      const tuition = require('../tuition-access');
+      const { sendSms } = require('../sms');
+      tuition.remember(req);
+      const notice = tuition.plainNotice();
+      extra = { alert: notice, tuitionHtml: tuition.sectionHtml() };
+      try {
+        const { sendMail } = require('../mail/mailer');
+        await sendMail({ to: item.email, subject: 'Вартість навчання — ліцей «Ступені»', text: notice, kind: 'tuition' });
+      } catch (e) { console.warn('[inbox] tuition mail failed:', e.message); }
+      try {
+        await sendSms({ to: item.phone, text: notice });
+      } catch (e) { console.warn('[inbox] tuition sms failed:', e.message); }
+    }
+    res.status(201).json({ ok: true, message: kind === 'contact' ? 'Дякуємо! Ми зв’яжемося з вами.' : 'Заявку отримано. Ми зв’яжемося з вами найближчим часом.', ...extra });
   };
 }
 
 function createAdminRouter(kind) {
   const router = express.Router();
+  router.post('/reset-access', (req, res) => {
+    if (kind !== 'applications') return res.status(404).json({ error: 'Не знайдено' });
+    const tuition = require('../tuition-access');
+    res.json({ ok: true, ...tuition.forget(req) });
+  });
   router.get('/', (_req, res) => res.json(load(kind)));
   router.put('/:id', (req, res) => {
     const data = load(kind);

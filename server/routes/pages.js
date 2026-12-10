@@ -40,8 +40,13 @@ function removeNavItem(items, id) {
   return (items || []).filter((n) => n.id !== id).map((n) => (n.children ? { ...n, children: removeNavItem(n.children, id) } : n));
 }
 
+function isStaticCalendar(page) {
+  const path = String(page && page.path || "").replace(/\/+$/, "");
+  return (page && page.slug) === "nash-kalendar" || path === "/nash-kalendar";
+}
+
 function publicBySlug(slug) {
-  return load().items.find((p) => p.slug === slug && p.cmsManaged);
+  return load().items.find((p) => p.slug === slug && p.cmsManaged && !isStaticCalendar(p)) || null;
 }
 
 function createAdminRouter() {
@@ -127,7 +132,7 @@ function createAdminRouter() {
       body: req.body.body ?? prev.body,
       banner: req.body.banner ?? prev.banner,
       documents: req.body.documents !== undefined ? cleanDocs(req.body.documents) : prev.documents || [],
-      cmsManaged: req.body.cmsManaged !== undefined ? !!req.body.cmsManaged : prev.cmsManaged || !!req.body.body,
+      cmsManaged: isStaticCalendar(prev) ? false : (req.body.cmsManaged !== undefined ? !!req.body.cmsManaged : prev.cmsManaged || !!req.body.body),
       updatedAt: new Date().toISOString(),
     };
     save(data);

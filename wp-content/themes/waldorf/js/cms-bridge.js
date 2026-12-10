@@ -45,14 +45,13 @@
     const heading = box.querySelector('h2');
     const allNews = box.querySelector('.all-news');
     const cards = (items || [])
-      .slice(0, 5)
       .map((n) => {
         // Старі новини з дзеркала мають папку /slug/; нові з CMS — /p/slug
         const link = String(n.id || '').startsWith('news-')
           ? `/${n.slug}/`
           : `/p/${encodeURIComponent(n.slug)}`;
         return `<a href="${link}" class="new flex">
-          <img src="${absUrl(n.cover)}" alt="">
+          <img src="${absUrl(n.cover)}" alt=""${posAttr(n.coverPos)}>
           <div class="title">${n.title || ''}</div>
           <div class="date">${formatDate(n.date)}</div>
           <div class="info">${n.excerpt || ''}</div>
@@ -77,6 +76,12 @@
     }
   }
 
+  function posAttr(pos) {
+    const s = String(pos || "");
+    if (!/^\d{1,3}% \d{1,3}%$/.test(s)) return "";
+    return ' style="object-position:' + s + ' !important"';
+  }
+
   function escHtml(s) {
     return String(s ?? '')
       .replace(/&/g, '&amp;')
@@ -98,7 +103,7 @@
     carousel.innerHTML = list
       .map(
         (e) => `<div class="carousel-cell flex">
-        <img src="${absUrl(e.image)}" alt="${escHtml(e.title || '')}">
+        <img src="${absUrl(e.image)}" alt="${escHtml(e.title || '')}"${posAttr(e.imagePos)}>
         <h3>${escHtml(e.title || '')}</h3>
       </div>`
       )
@@ -119,21 +124,15 @@
     if (!wrap) return;
     const carousel = wrap.querySelector('.carousel');
     if (!carousel) return;
-    const { items } = await getJson('/api/public/gallery');
-    if (!items || !items.length) return;
-    // Прибрати data-flickity, щоб авто-ініт теми не перезатер нову карусель.
+    // Фото не підміняємо: у розмітці вже стоять заміни з редактора сторінок (overrides.json).
     carousel.removeAttribute('data-flickity');
     destroyFlickity(carousel);
-    carousel.innerHTML = items
-      .map((m) => {
-        const frame = m.frame || 'gallery';
-        const url = absUrl(m.url);
-        const alt = (m.title || m.caption || 'Наша школа').replace(/"/g, '&quot;');
-        return `<div class="carousel-cell cms-frame cms-frame--${frame}">
-        <img class="carousel-cell-image" src="${url}" data-flickity-lazyload="${url}" alt="${alt}">
-      </div>`;
-      })
-      .join('');
+    carousel.querySelectorAll('img').forEach((img) => {
+      const url = img.getAttribute('data-flickity-lazyload') || img.getAttribute('src');
+      if (!url) return;
+      img.setAttribute('src', url);
+      img.setAttribute('data-flickity-lazyload', url);
+    });
     const startFlk = () => initFlickity(carousel, { fullscreen: true, lazyLoad: 1, wrapAround: true });
     if (window.Flickity) startFlk();
     else window.addEventListener('load', startFlk, { once: true });

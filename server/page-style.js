@@ -34,7 +34,7 @@ function renderStyled({ slug, title, body, docsHtml, extraHtml }) {
   const forms = [];
   const textSecs = [];
   // Секції з формою — окремим блоком внизу
-  const plain = secs.filter((s) => { if (/<form[\s>]/i.test(s.html)) { forms.push(s); return false; } return true; });
+  const plain = secs.filter((s) => { if (/<form[\s>]/i.test(s.html) || /data-tuition-slot/.test(s.html)) { forms.push(s); return false; } return true; });
   if (illus.length) {
     if (intro && plain.length) out.push(`<div class="st-lead">${intro}</div>`);
     const blocks = plain.length ? plain : [{ h: '', html: intro }];
@@ -51,7 +51,7 @@ function renderStyled({ slug, title, body, docsHtml, extraHtml }) {
   if (textSecs.length) {
     out.push(`<div class="st-textcard">${textSecs.map((s) => `<section class="st-tsec">${s.h ? `<h3>${s.h}</h3>` : ''}${s.html}</section>`).join('')}</div>`);
   }
-  forms.forEach((s) => out.push(`<div class="st-formcard">${s.h ? `<h3>${s.h}</h3>` : ''}${s.html}</div>`));
+  forms.forEach((s) => { let html = s.html || ''; let lead = ''; const cut = html.indexOf('<!--/st-tuition-->'); if (cut >= 0) { lead = html.slice(0, cut + '<!--/st-tuition-->'.length); html = html.slice(cut + '<!--/st-tuition-->'.length); } out.push(`<div class="st-formcard">${lead}${s.h ? `<h3>${s.h}</h3>` : ''}${html}</div>`); });
   if (extraHtml) out.push(`<div class="st-wide">${extraHtml}</div>`);
   if (docsHtml) out.push(`<div class="st-textcard st-docs">${docsHtml}</div>`);
   out.push('</div>');

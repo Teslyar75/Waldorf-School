@@ -27,11 +27,11 @@
       "description": "Класи 1–11.",
       "grades": "1–11",
       "responsible": "Основні вчителі, куратори",
-      "image": "./wp-content/uploads/2023/12/harvest-festival.jpg",
+      "image": "/data/uploads/1796733232748-a6e32d47.jpg",
       "order": 2,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z",
+      "updatedAt": "2026-12-08T12:34:00.981Z",
       "rhythmOrder": 1
     },
     {
@@ -56,15 +56,16 @@
       "date": "2026-09-26",
       "dateEnd": "2026-09-26",
       "season": "осінь",
-      "type": "open-day",
+      "type": "holiday",
       "description": "Субота. Класи 1–11.",
       "grades": "1–11",
       "responsible": "Вчителі ліцею",
-      "image": "./wp-content/uploads/2023/12/school1.jpg",
+      "image": "/data/uploads/1796736812530-5fc320cd.jpg",
       "order": 4,
       "published": true,
       "showInRhythm": false,
-      "updatedAt": "2026-10-16T11:00:35.654Z"
+      "updatedAt": "2026-12-08T13:33:38.565Z",
+      "imagePos": "52% 72%"
     },
     {
       "id": "cal-2026-05",
@@ -76,12 +77,13 @@
       "description": "П’ятниця. Класи 1–11.",
       "grades": "1–11",
       "responsible": "11 клас — Лагунова Тетяна, Довганюк Ганна, Ярчевська Руслана",
-      "image": "./wp-content/uploads/2023/12/school-day-rotated.jpg",
+      "image": "/data/uploads/1796736868637-0295f418.jpg",
       "order": 5,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z",
-      "rhythmOrder": 2
+      "updatedAt": "2026-12-08T13:34:33.060Z",
+      "rhythmOrder": 2,
+      "imagePos": "60% 55%"
     },
     {
       "id": "cal-2026-06",
@@ -188,16 +190,17 @@
       "date": "2026-12-05",
       "dateEnd": "2026-12-05",
       "season": "зима",
-      "type": "market",
+      "type": "holiday",
       "description": "Субота. Класи 1–11.",
       "grades": "1–11",
       "responsible": "Габович Іван, Слюнько Ганна, Толкаченко Ганна, Губіна Ірина, Шевчук Марія",
-      "image": "./wp-content/uploads/2023/12/christmas-performance.jpg",
+      "image": "/data/uploads/1796736918764-cce5c81b.jpg",
       "order": 12,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z",
-      "rhythmOrder": 6
+      "updatedAt": "2026-12-08T13:35:25.429Z",
+      "rhythmOrder": 6,
+      "imagePos": "52% 56%"
     },
     {
       "id": "cal-2026-13",
@@ -243,12 +246,13 @@
       "description": "Четвер. Класи 1–11.",
       "grades": "1–11",
       "responsible": "Вчителі ліцею; 11 клас — Лагунова Тетяна",
-      "image": "./wp-content/uploads/2023/12/christmas-performance.jpg",
+      "image": "/data/uploads/1796736995570-776080d5.jpg",
       "order": 15,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z",
-      "rhythmOrder": 9
+      "updatedAt": "2026-12-08T13:36:40.248Z",
+      "rhythmOrder": 9,
+      "imagePos": "50% 50%"
     },
     {
       "id": "cal-2026-16",
@@ -305,16 +309,17 @@
       "date": "2027-03-13",
       "dateEnd": "2027-03-13",
       "season": "весна",
-      "type": "market",
+      "type": "holiday",
       "description": "Субота. Класи 1–11.",
       "grades": "1–11",
       "responsible": "Габович Іван, Толкаченко Ганна, Шевчук Марія, Слюнько Ганна, Швидка Світлана",
-      "image": "./wp-content/uploads/2023/12/shrovetide.jpg",
+      "image": "/data/uploads/1796737087468-fbc2b88d.jpg",
       "order": 19,
       "published": true,
       "showInRhythm": true,
-      "updatedAt": "2026-10-16T11:00:35.654Z",
-      "rhythmOrder": 11
+      "updatedAt": "2026-12-08T13:38:13.346Z",
+      "rhythmOrder": 11,
+      "imagePos": "33% 65%"
     },
     {
       "id": "cal-2027-20",

@@ -329,7 +329,7 @@ function seedPages(catalog) {
     href: './nash-kalendar/index.html',
     body: 'План свят і канікул 2026/2027 навчального року.',
     banner: './wp-content/themes/waldorf/images/banner.jpg',
-    cmsManaged: true,
+    cmsManaged: false,
     updatedAt: new Date().toISOString(),
   });
 

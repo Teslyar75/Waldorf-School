@@ -90,7 +90,7 @@ app.get('/sitemap.xml', (_req, res) => {
   });
   const nav = navRoutes.load();
   walk(nav.left); walk(nav.right);
-  pagesRoutes.load().items.filter((p) => p.cmsManaged).forEach((p) => urls.add('/p/' + p.slug));
+  pagesRoutes.load().items.filter((p) => p.cmsManaged && p.slug !== 'nash-kalendar' && String(p.path || '').replace(/\/+$/, '') !== '/nash-kalendar').forEach((p) => urls.add('/p/' + p.slug));
   newsRoutes.publicList().forEach((n) => n.slug && urls.add('/p/' + n.slug));
   ['/batky/', '/vypusknyky/'].forEach((u) => urls.add(u));
   const xml = [...urls].sort().map((u) => `  <url><loc>${SITE_URL}${encodeURI(u)}</loc></url>`).join('\n');
@@ -282,7 +282,7 @@ function renderStaff() {
     return '<div class="info-pending"><strong>Інформація оновлюється.</strong> Список педагогів з посадами та кваліфікацією буде опубліковано найближчим часом.</div>';
   }
   return `<div class="staff-grid">${items.map((s) => `<div class="staff-card">
-    ${s.photo ? `<img src="${escapeHtml(s.photo)}" alt="${escapeHtml(s.name)}" loading="lazy">` : ''}
+    ${s.photo ? `<img src="${escapeHtml(s.photo)}" alt="${escapeHtml(s.name)}" loading="lazy"${/^\d{1,3}% \d{1,3}%$/.test(String(s.photoPos || '')) ? ` style="object-position:${escapeHtml(s.photoPos)} !important"` : ''}>` : ''}
     <h3>${escapeHtml(s.name)}</h3>
     ${s.role ? `<p><strong>${escapeHtml(s.role)}</strong></p>` : ''}
     ${s.qualification ? `<p>${escapeHtml(s.qualification)}</p>` : ''}
@@ -291,20 +291,28 @@ function renderStaff() {
 
 // Dynamic CMS pages + news
 app.get('/p/:slug', (req, res) => {
+  if (req.params.slug === 'nash-kalendar') return res.redirect(301, '/nash-kalendar/');
   const page = pagesRoutes.publicBySlug(req.params.slug);
   if (page) {
-    const body = page.slug === 'pedahohy' ? (page.body || '') + renderStaff() : page.body;
+    const tuitionAccess = require('./tuition-access');
+    const showTuition = page.slug === 'vstup' && tuitionAccess.allowed(req);
+    let source = page.body || '';
+    if (page.slug === 'vstup' && !showTuition) source = tuitionAccess.stripSource(source);
+    if (showTuition) { source = tuitionAccess.stripSource(source); source = source.replace(/(<h2[^>]*>\s*Онлайн-заявка\s*<\/h2>)/i, '$1' + tuitionAccess.cardLead()); }
+    const body = page.slug === 'pedahohy' ? source + renderStaff() : source;
     const pageStyle = require('./page-style');
     let html = null;
-    if (pageStyle.styleable(page.body) && !page.banner) {
+    if (pageStyle.styleable(source) && !page.banner) {
       html = wrapInShell({ title: page.title, urlPath: '/p/' + encodeURIComponent(page.slug), bodyHtml: '',
-        description: String(page.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 155) || undefined,
-        after: pageStyle.renderStyled({ slug: page.slug, title: page.title, body: page.body,
+        description: String(source).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 155) || undefined,
+        after: pageStyle.renderStyled({ slug: page.slug, title: page.title, body: source,
           extraHtml: page.slug === 'pedahohy' ? renderStaff() : '', docsHtml: renderDocs(page.documents) }) });
     }
     if (!html) html = renderInShell({ title: page.title, banner: page.banner, body, documents: page.documents, slug: page.slug });
+    if (!showTuition) html = tuitionAccess.stripPublic(html);
+    html = html.replace(/\/assets\/site-forms\.js(?=")/, '/assets/site-forms.js?v=20261210w');
     if (/data-site-form/.test(body || '') && !html.includes('/assets/site-forms.js')) {
-      html = html.replace('</body>', '<script src="/assets/site-forms.js"></script>\n</body>');
+      html = html.replace('</body>', '<script src="/assets/site-forms.js?v=20261210w"></script>\n</body>');
     }
     return res.type('html').send(html);
   }

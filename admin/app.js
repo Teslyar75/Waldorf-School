@@ -228,6 +228,14 @@
   }
 
   /* ——— Новини ——— */
+  function mountFocus(box, src, pos, onChange) {
+    const fp = window.StupeniAdminExtra && window.StupeniAdminExtra.focusPicker;
+    if (!box) return;
+    if (!src || typeof fp !== "function") { box.innerHTML = "<p class=\"focus-label\">Точка фокусу з’явиться, коли буде обране фото.</p>"; return; }
+    box.innerHTML = "<p class=\"focus-label\">Точка фокусу — клацніть на важливу частину фото</p><div class=\"focus-host\"></div>";
+    fp($(".focus-host", box), src, pos || "50% 50%", onChange);
+  }
+
   async function renderNews(root) {
     const { items } = await api('/api/admin/news');
     root.innerHTML = `
@@ -288,12 +296,17 @@
           </div>
         </div>
         <label>Обкладинка (URL)</label><input id="n-cover" value="${escapeHtml(item?.cover || '')}">
+        <div id="n-fp"></div>
         <label>Короткий опис</label><textarea id="n-excerpt">${escapeHtml(item?.excerpt || '')}</textarea>
         <label>Текст (HTML)</label><textarea id="n-body" style="min-height:180px">${escapeHtml(item?.body || '')}</textarea>
         <div class="actions" style="display:flex;gap:.5rem">
           <button class="btn" id="n-save">Зберегти</button>
           <button class="btn secondary" id="n-cancel">Скасувати</button>
         </div>`;
+      let coverPos = item?.coverPos || "50% 50%";
+      const paintCoverFocus = () => mountFocus($("#n-fp", ed), $("#n-cover", ed).value.trim(), coverPos, (v) => { coverPos = v; });
+      paintCoverFocus();
+      $("#n-cover", ed).addEventListener("input", paintCoverFocus);
       $('#n-cancel', ed).onclick = () => ed.classList.add('hidden');
       $('#n-save', ed).onclick = async () => {
         const body = {
@@ -302,6 +315,7 @@
           date: $('#n-date', ed).value,
           status: $('#n-status', ed).value,
           cover: $('#n-cover', ed).value.trim(),
+          coverPos,
           excerpt: $('#n-excerpt', ed).value.trim(),
           body: $('#n-body', ed).value,
         };
@@ -321,9 +335,12 @@
     root.innerHTML = `
       <div class="toolbar">
         <h2>Календар подій</h2>
-        <button class="btn" id="ev-new">+ Подія</button>
+        <div style="display:flex;gap:.5rem;align-items:center">
+          <a class="btn ghost" href="/nash-kalendar/" target="_blank" rel="noopener">На сайті ↗</a>
+          <button class="btn" id="ev-new">+ Подія</button>
+        </div>
       </div>
-      <p class="muted">Слайдшоу «Ритм року» на головній редагується в окремій вкладці. Прапорець «Показувати в слайдшоу» нижче також керує появою події на головній.</p>
+      <p class="muted">Ці події показуються на сторінці <a href="/nash-kalendar/" target="_blank" rel="noopener">Наш календар</a>. Кількість не обмежена: «+ Подія» додає рядок, «×» прибирає. Слайдшоу «Ритм року» на головній редагується в окремій вкладці. Прапорець «Показувати в слайдшоу» також керує появою події на головній.</p>
       <div id="ev-editor" class="editor panel hidden"></div>
       <table class="table"><thead><tr>
         <th>Порядок</th><th>Назва</th><th>Сезон / дата</th><th>Фото</th><th></th>
@@ -384,6 +401,7 @@
           <button type="button" class="btn secondary" id="e-pick">Обрати / завантажити</button>
         </div>
         <div id="e-prev" style="margin:.4rem 0">${item?.image ? `<img src="${escapeHtml(mediaUrl(item.image))}" alt="" style="width:160px;height:110px;object-fit:cover;border-radius:8px">` : ''}</div>
+        <div id="e-fp"></div>
         <label>Опис</label><textarea id="e-desc">${escapeHtml(item?.description || '')}</textarea>
         <label class="check"><input type="checkbox" id="e-pub" ${item?.published !== false ? 'checked' : ''}> Показувати на сайті</label>
         <label class="check"><input type="checkbox" id="e-rhythm" ${item?.showInRhythm !== false ? 'checked' : ''}> Показувати в слайдшоу «Ритм року»</label>
@@ -391,13 +409,21 @@
           <button class="btn" id="e-save">Зберегти</button>
           <button class="btn secondary" id="e-cancel">Скасувати</button>
         </div>`;
-      const preview = () => {
-        const url = $('#e-image', ed).value.trim();
-        $('#e-prev', ed).innerHTML = url
-          ? `<img src="${escapeHtml(mediaUrl(url))}" alt="" style="width:160px;height:110px;object-fit:cover;border-radius:8px">`
-          : '';
+      let imagePos = item?.imagePos || "50% 50%";
+      const paintEventFocus = () => {
+        const url = $("#e-image", ed).value.trim();
+        const prev = $("#e-prev", ed);
+        prev.innerHTML = url
+          ? `<img src="${escapeHtml(mediaUrl(url))}" alt="" style="width:160px;height:110px;object-fit:cover;object-position:${imagePos};border-radius:8px">`
+          : "";
+        mountFocus($("#e-fp", ed), url, imagePos, (v) => {
+          imagePos = v;
+          const img = $("img", prev);
+          if (img) img.style.objectPosition = v;
+        });
       };
-      $('#e-image', ed).addEventListener('input', preview);
+      paintEventFocus();
+      $("#e-image", ed).addEventListener("input", paintEventFocus);
       $('#e-pick', ed).onclick = async () => {
         let url = null;
         if (window.StupeniAdminExtra && typeof window.StupeniAdminExtra.pickMedia === 'function') {
@@ -424,7 +450,7 @@
         }
         if (url) {
           $('#e-image', ed).value = url;
-          preview();
+          paintEventFocus();
         }
       };
       $('#e-cancel', ed).onclick = () => ed.classList.add('hidden');
@@ -439,6 +465,7 @@
           grades: $('#e-grades', ed).value.trim(),
           responsible: $('#e-resp', ed).value.trim(),
           image: $('#e-image', ed).value.trim(),
+          imagePos,
           description: $('#e-desc', ed).value,
           published: $('#e-pub', ed).checked,
           showInRhythm: $('#e-rhythm', ed).checked,
@@ -538,7 +565,7 @@
         <button type="button" class="btn danger small" data-bulk="delete">Видалити</button>
         <button type="button" class="btn ghost small" data-bulk="clear">Зняти вибір</button>
       </div>
-      <p class="muted small-hint">Позначте файли для масових дій. Кнопка «Рамка» — обрізка та рвані краї.</p>
+      <p class="muted small-hint">Кнопка «Рамка» відкриває фото. Помаранчеве кільце — точка фокусу: клацніть по важливій частині кадру.</p>
       <div class="grid media-grid" id="media-grid"></div>
       <div class="media-more"><button type="button" class="btn secondary hidden" id="media-more">Показати ще</button></div>
       <div id="frame-studio" class="frame-studio hidden" aria-hidden="true"></div>`;
@@ -559,9 +586,11 @@
           <p class="muted">${escapeHtml(item.title || '')}</p>
           <div class="frame-studio__stage">
             <div class="frame-preview frame--${escapeHtml(frame)}" id="frame-preview">
-              <img src="${escapeHtml(src)}" alt="">
+              <img src="${escapeHtml(src)}" alt="" style="object-position:${escapeHtml(item.pos || "50% 50%")}">
+              <i class="frame-focus-dot" id="frame-dot" style="left:50%;top:50%"></i>
             </div>
           </div>
+          <p class="frame-focus-hint" id="frame-pos">Точка фокусу — помаранчеве кільце. Клацніть на важливу частину фото.</p>
           <div class="frame-studio__frames" id="frame-list">
             ${PHOTO_FRAMES.map(
               (f) => `<button type="button" class="frame-chip ${f.id === frame ? 'is-active' : ''}" data-frame="${f.id}">
@@ -572,11 +601,34 @@
             ).join('')}
           </div>
           <div class="frame-studio__actions">
-            <button type="button" class="btn" id="frame-save">Зберегти рамку</button>
+            <button type="button" class="btn" id="frame-save">Зберегти</button>
             <label class="check"><input type="checkbox" id="frame-gal" ${item.gallery ? 'checked' : ''}> Показати в галереї сайту</label>
             <button type="button" class="btn secondary" data-close>Скасувати</button>
           </div>
         </div>`;
+
+      let pos = item.pos || "50% 50%";
+      const frameImg = $("#frame-preview img", studio);
+      const frameDot = $("#frame-dot", studio);
+      const frameHint = $("#frame-pos", studio);
+      const applyDot = (value) => {
+        pos = value;
+        const bits = String(value).split(/\s+/);
+        const x = Math.max(0, Math.min(100, parseFloat(bits[0]) || 50));
+        const y = Math.max(0, Math.min(100, parseFloat(bits[1]) || 50));
+        if (frameImg) frameImg.style.objectPosition = x + "% " + y + "%";
+        if (frameDot) { frameDot.style.left = x + "%"; frameDot.style.top = y + "%"; }
+        if (frameHint) frameHint.textContent = "Точка фокусу: " + x + "% " + y + "%. Клацніть на важливу частину фото.";
+      };
+      applyDot(pos);
+      const framePreview = $("#frame-preview", studio);
+      if (framePreview) framePreview.addEventListener("click", (ev) => {
+        const r = framePreview.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const x = Math.round(Math.max(0, Math.min(100, ((ev.clientX - r.left) / r.width) * 100)));
+        const y = Math.round(Math.max(0, Math.min(100, ((ev.clientY - r.top) / r.height) * 100)));
+        applyDot(x + "% " + y + "%");
+      });
 
       function applyPreview(id) {
         frame = id;
@@ -601,10 +653,11 @@
         const gallery = $('#frame-gal', studio).checked;
         await api(`/api/admin/media/${item.id}`, {
           method: 'PUT',
-          body: { frame, gallery },
+          body: { frame, gallery, pos },
         });
         item.frame = frame;
         item.gallery = gallery;
+        item.pos = pos;
         toast('Рамку збережено');
         studio.classList.add('hidden');
         studio.innerHTML = '';
@@ -658,7 +711,7 @@
               isDoc
                 ? `<div class="media-thumb media-thumb--doc">PDF</div>`
                 : `<a class="media-thumb" href="${escapeHtml(src)}" target="_blank" rel="noopener">
-                    <img loading="lazy" decoding="async" src="${escapeHtml(src)}" alt="${escapeHtml(m.title || '')}"
+                    <img loading="lazy" decoding="async" src="${escapeHtml(src)}" alt="${escapeHtml(m.title || '')}"${m.pos ? ` style="object-position:${escapeHtml(m.pos)}"` : ""}
                       onerror="this.closest('.media-thumb').classList.add('is-broken')">
                   </a>`
             }
@@ -675,7 +728,7 @@
             <div class="media-card-actions">
               ${
                 !isDoc
-                  ? `<button class="mc-act" data-frame-studio="${escapeHtml(m.id)}" title="Рамка й обрізка фото">◱<span>Рамка</span></button>
+                  ? `<button class="mc-act" data-frame-studio="${escapeHtml(m.id)}" title="Рамка і точка фокусу">◱<span>Рамка</span></button>
                      <button class="mc-act" data-toggle-gal="${escapeHtml(m.id)}" title="${m.gallery ? 'Прибрати з галереї' : 'Додати в галерею'}">${m.gallery ? '◉' : '○'}<span>Галерея</span></button>`
                   : `<a class="mc-act" href="${escapeHtml(src)}" target="_blank" rel="noopener" title="Відкрити файл">↗<span>Відкрити</span></a>`
               }
@@ -818,6 +871,13 @@
   }
 
   /* ——— Розділи ——— */
+  function pageOpenHref(p) {
+    const bare = String(p.path || "").replace(/\/+$/, "");
+    if (p.slug === "nash-kalendar" || bare === "/nash-kalendar") return "/nash-kalendar/";
+    if (p.cmsManaged && p.slug) return "/p/" + encodeURIComponent(p.slug) + "/";
+    return "";
+  }
+
   async function renderPages(root) {
     const { items } = await api('/api/admin/pages');
     root.innerHTML = `
@@ -837,9 +897,9 @@
         <td><code>${escapeHtml(p.slug)}</code><br><span class="muted">${escapeHtml(p.path || '')}</span></td>
         <td>${p.cmsManaged ? '<span class="badge pub">так</span>' : '<span class="badge">дзеркало</span>'}</td>
         <td>
-          <button class="btn secondary" data-edit="${p.id}">Редаг.</button>
+          ${p.slug === "nash-kalendar" ? '<button class="btn secondary" data-cal-edit="1">Редаг.</button>' : `<button class="btn secondary" data-edit="${p.id}">Редаг.</button>`}
           ${p.cmsManaged ? `<button class="btn danger" data-del="${p.id}">×</button>` : ''}
-          ${p.cmsManaged ? `<a class="btn ghost" href="/p/${encodeURIComponent(p.slug)}" target="_blank">Відкрити</a>` : ''}
+          ${pageOpenHref(p) ? `<a class="btn ghost" href="${pageOpenHref(p)}" target="_blank" rel="noopener">Відкрити</a>` : ''}
         </td>
       </tr>`
       )
@@ -849,6 +909,8 @@
     $$('[data-edit]', root).forEach((b) => {
       b.onclick = () => openPg(items.find((x) => x.id === b.dataset.edit));
     });
+    const calEdit = $('[data-cal-edit]', root);
+    if (calEdit) calEdit.onclick = () => go('events');
     $$('[data-del]', root).forEach((b) => {
       b.onclick = async () => {
         if (!confirm('Видалити розділ?')) return;
@@ -897,7 +959,7 @@
                <label class="check"><input type="checkbox" id="p-nav" checked> Додати в меню</label>
                <label>Сторона меню</label>
                <select id="p-side"><option value="left">Ліве</option><option value="right">Праве</option></select>`
-            : `<label class="check"><input type="checkbox" id="p-cms" ${item?.cmsManaged || item?.body ? 'checked' : ''}> Керувати через CMS (підміна контенту)</label>`
+            : `<label class="check"><input type="checkbox" id="p-cms" ${item?.cmsManaged && item?.slug !== 'nash-kalendar' ? 'checked' : ''} ${item?.slug === 'nash-kalendar' ? 'disabled' : ''}> Керувати через CMS (підміна контенту)</label>`
         }
         <div style="display:flex;gap:.5rem;margin-top:.75rem">
           <button class="btn" id="p-save">Зберегти</button>
@@ -1009,19 +1071,24 @@
         <label>Кваліфікація</label><input id="s-qual" value="${escapeHtml(s?.qualification || '')}">
         <div class="row"><div><label>Фото (URL)</label><input id="s-photo" value="${escapeHtml(s?.photo || '')}"></div>
         <div><label>…або завантажити фото</label><input type="file" id="s-file" accept="image/*"></div></div>
+        <div id="s-fp"></div>
         <div class="row"><div><label>Порядок</label><input id="s-order" type="number" value="${s?.order || 0}"></div>
         <div><label class="check"><input type="checkbox" id="s-vis" ${s?.visible === false ? '' : 'checked'}> Показувати на сайті</label></div></div>
         <div style="display:flex;gap:.5rem;margin-top:.75rem"><button class="btn" id="s-save">Зберегти</button><button class="btn secondary" id="s-cancel">Скасувати</button></div>`;
+      let photoPos = s?.photoPos || "50% 50%";
+      const paintStaffFocus = () => mountFocus($("#s-fp", ed), $("#s-photo", ed).value.trim(), photoPos, (v) => { photoPos = v; });
+      paintStaffFocus();
+      $("#s-photo", ed).addEventListener("input", paintStaffFocus);
       $('#s-cancel', ed).onclick = () => ed.classList.add('hidden');
       $('#s-file', ed).onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
         const fd = new FormData(); fd.append('file', f); fd.append('title', f.name);
-        try { const up = await api('/api/admin/media/upload', { method: 'POST', body: fd }); $('#s-photo', ed).value = up.url; toast('Фото завантажено'); }
+        try { const up = await api('/api/admin/media/upload', { method: 'POST', body: fd }); $('#s-photo', ed).value = up.url; toast('Фото завантажено'); paintStaffFocus(); }
         catch (err) { toast(err.message || 'Помилка'); }
       };
       $('#s-save', ed).onclick = async () => {
         const body = { name: $('#s-name', ed).value.trim(), role: $('#s-role', ed).value.trim(), qualification: $('#s-qual', ed).value.trim(),
-          photo: $('#s-photo', ed).value.trim(), order: Number($('#s-order', ed).value) || 0, visible: $('#s-vis', ed).checked };
+          photo: $('#s-photo', ed).value.trim(), photoPos, order: Number($('#s-order', ed).value) || 0, visible: $('#s-vis', ed).checked };
         await api(s ? `/api/admin/staff/${s.id}` : '/api/admin/staff', { method: s ? 'PUT' : 'POST', body });
         if (window.StupeniDirty) window.StupeniDirty.clear();
         toast('Збережено'); render();
@@ -1081,7 +1148,7 @@
     const cols = kind === 'contact'
       ? [['your-name', 'Ім’я'], ['your-tel', 'Телефон'], ['your-email', 'E-mail'], ['your-message', 'Повідомлення']]
       : [['childName', 'Дитина'], ['childBirthDate', 'Дата народж.'], ['grade', 'Клас'], ['parentName', 'Батьки'], ['phone', 'Телефон'], ['email', 'E-mail'], ['message', 'Коментар']];
-    root.innerHTML = `<div class="toolbar"><h2>${title}</h2></div>
+    root.innerHTML = `<div class="toolbar"><h2>${title}</h2>${kind === 'applications' ? '<button class="btn secondary" id="reset-tuition" type="button">Сховати текст вартості</button>' : ''}</div>
       <p class="muted">Всього: ${items.length}. Дані зберігаються на сервері й не доступні публічно.</p>
       <table class="table"><thead><tr><th>Дата</th>${cols.map((c) => `<th>${c[1]}</th>`).join('')}<th>Статус</th><th></th></tr></thead>
       <tbody>${items.map((m) => `<tr>
@@ -1089,6 +1156,13 @@
         ${cols.map((c) => `<td>${escapeHtml(m[c[0]] || '')}</td>`).join('')}
         <td><select data-status="${m.id}">${['new', 'in-progress', 'done'].map((s) => `<option value="${s}" ${m.status === s ? 'selected' : ''}>${{ new: 'Нова', 'in-progress': 'В роботі', done: 'Оброблено' }[s]}</option>`).join('')}</select></td>
         <td><button class="btn danger" data-del="${m.id}">×</button></td></tr>`).join('') || `<tr><td colspan="${cols.length + 3}" class="muted">Поки порожньо</td></tr>`}</tbody></table>`;
+    const resetTuition = $('#reset-tuition', root);
+    if (resetTuition) resetTuition.onclick = async () => {
+      try {
+        await api('/api/admin/applications/reset-access', { method: 'POST', body: {} });
+        toast('Текст вартості схований. Форма на сторінці «Вступ» знову без нього.');
+      } catch (err) { toast(err.message); }
+    };
     $$('[data-status]', root).forEach((s) => { s.onchange = async () => { await api(`/api/admin/${kind}/${s.dataset.status}`, { method: 'PUT', body: { status: s.value } }); toast('Збережено'); }; });
     $$('[data-del]', root).forEach((b) => { b.onclick = async () => { if (!confirm('Видалити запис?')) return; await api(`/api/admin/${kind}/${b.dataset.del}`, { method: 'DELETE' }); render(); }; });
   }
@@ -1223,14 +1297,110 @@
   /* ——— Налаштування ——— */
   async function renderSettings(root) {
     const s = await api('/api/admin/settings');
+    const paper = s.paperColor || '#f1bd98';
+    const frame = s.frameColor || '#f1bd98';
+    const presets = [
+      ['#f1bd98', 'Теплий персиковий'],
+      ['#e8c4b8', 'Пильно-рожевий'],
+      ['#e6d3b3', "М'який беж"],
+      ['#e4d48a', 'Приглушений жовтий'],
+      ['#c5d5e4', 'Світло-блакитний'],
+      ['#c9d4c0', 'Шавлія'],
+      ['#d4cbe0', 'Лаванда'],
+      ['#e0d2a5', 'Пісочний'],
+    ];
+    const swatches = (name) => presets.map(([hex, label]) => `<button type="button" class="st-swatch" data-for="${name}" data-hex="${hex}" title="${escapeHtml(label)}" style="background:${hex}"></button>`).join('');
+    const field = (name, title, value) => `
+      <div class="st-color" data-field="${name}">
+        <label>${title}</label>
+        <div class="st-swatches">${swatches(name)}</div>
+        <div class="st-color-row">
+          <input type="color" id="${name}-pick" value="${escapeHtml(value)}" aria-label="${title}">
+          <input id="${name}-hex" value="${escapeHtml(value)}" maxlength="7" spellcheck="false">
+          <span class="st-preview" id="${name}-prev" style="background:${escapeHtml(value)}"></span>
+        </div>
+        <label class="st-slider">Відтінок <input type="range" id="${name}-h" min="0" max="360" value="20"></label>
+        <label class="st-slider">Насиченість <input type="range" id="${name}-sat" min="8" max="70" value="40"></label>
+        <label class="st-slider">Яскравість <input type="range" id="${name}-l" min="60" max="92" value="80"></label>
+      </div>`;
     root.innerHTML = `
       <h2>Налаштування сайту</h2>
       <div class="panel editor">
         <label>Назва сайту</label><input id="s-title" value="${escapeHtml(s.siteTitle || '')}">
         <label>Телефон</label><input id="s-phone" value="${escapeHtml(s.phone || '')}">
         <label>Адреса</label><input id="s-address" value="${escapeHtml(s.address || '')}">
+        <p class="muted">Колір підкладки і рамок можна змінювати будь-коли. Готові кнопки — м’які вальдорфські відтінки. Піпетка бере будь-який колір, повзунки підкручують його. На сайті видно після збереження й оновлення сторінки.</p>
+        ${field('paper', 'Підкладка', paper)}
+        ${field('frame', 'Рамки фото', frame)}
         <button class="btn" id="s-save">Зберегти</button>
       </div>`;
+    const hexToHsl = (hex) => {
+      const n = hex.replace('#', '');
+      const r = parseInt(n.slice(0, 2), 16) / 255;
+      const g = parseInt(n.slice(2, 4), 16) / 255;
+      const b = parseInt(n.slice(4, 6), 16) / 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const l = (max + min) / 2;
+      if (max === min) return { h: 0, s: 0, l: l * 100 };
+      const d = max - min;
+      const sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      let h = 0;
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      return { h: h * 60, s: sat * 100, l: l * 100 };
+    };
+    const hslToHex = (h, sat, l) => {
+      sat /= 100; l /= 100;
+      const k = (n) => (n + h / 30) % 12;
+      const a = sat * Math.min(l, 1 - l);
+      const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      const c = (x) => Math.round(x * 255).toString(16).padStart(2, '0');
+      return '#' + c(f(0)) + c(f(8)) + c(f(4));
+    };
+    const bind = (name, initial) => {
+      const pick = $('#' + name + '-pick', root);
+      const hex = $('#' + name + '-hex', root);
+      const prev = $('#' + name + '-prev', root);
+      const h = $('#' + name + '-h', root);
+      const sat = $('#' + name + '-sat', root);
+      const l = $('#' + name + '-l', root);
+      const mark = (value) => {
+        $$('.st-swatch[data-for="' + name + '"]', root).forEach((b) => b.classList.toggle('is-on', b.dataset.hex === value));
+      };
+      const paint = (value, fromSlider) => {
+        const v = /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : initial;
+        pick.value = v;
+        hex.value = v;
+        prev.style.background = v;
+        mark(v);
+        if (!fromSlider) {
+          const hsl = hexToHsl(v);
+          h.value = String(Math.round(hsl.h));
+          sat.value = String(Math.max(8, Math.min(70, Math.round(hsl.s))));
+          l.value = String(Math.max(60, Math.min(92, Math.round(hsl.l))));
+        }
+        return v;
+      };
+      paint(initial);
+      pick.oninput = () => paint(pick.value);
+      hex.onchange = () => paint(hex.value);
+      const fromSliders = () => paint(hslToHex(+h.value, +sat.value, +l.value), true);
+      h.oninput = fromSliders;
+      sat.oninput = fromSliders;
+      l.oninput = fromSliders;
+      return () => hex.value;
+    };
+    const paperValue = bind('paper', paper);
+    const frameValue = bind('frame', frame);
+    root.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.st-swatch');
+      if (!b) return;
+      const hex = $('#' + b.dataset.for + '-hex', root);
+      hex.value = b.dataset.hex;
+      hex.dispatchEvent(new Event('change'));
+    });
     $('#s-save', root).onclick = async () => {
       await api('/api/admin/settings', {
         method: 'PUT',
@@ -1238,13 +1408,14 @@
           siteTitle: $('#s-title', root).value,
           phone: $('#s-phone', root).value,
           address: $('#s-address', root).value,
+          paperColor: paperValue(),
+          frameColor: frameValue(),
         },
       });
-      toast('Збережено');
+      toast('Збережено. Оновіть сторінку сайту, щоб побачити колір.');
     };
   }
 
-  /* ——— Кошик (відновлення видаленого) ——— */
   async function renderTrash(root) {
     const { items } = await api('/api/admin/overview/trash');
     const rel = (iso) => {

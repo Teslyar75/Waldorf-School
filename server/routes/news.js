@@ -3,6 +3,11 @@ const { v4: uuidv4 } = require('uuid');
 const { readJson, writeJson, slugify } = require('../store');
 
 const FILE = 'news.json';
+function cleanPos(v) {
+  const s = String(v || "").replace(/[^0-9.% ]/g, " ").replace(/\s+/g, " ").trim();
+  return /^\d{1,3}% \d{1,3}%$/.test(s) ? s : "";
+}
+
 
 function load() {
   return readJson(FILE, { items: [] });
@@ -46,6 +51,7 @@ function createAdminRouter() {
       slug,
       date: req.body.date || new Date().toISOString().slice(0, 10),
       cover: req.body.cover || './wp-content/themes/waldorf/images/no-image.png',
+      coverPos: cleanPos(req.body.coverPos),
       excerpt: req.body.excerpt || '',
       body: req.body.body || '',
       status: req.body.status === 'draft' ? 'draft' : 'published',
@@ -72,6 +78,7 @@ function createAdminRouter() {
       slug,
       date: req.body.date ?? prev.date,
       cover: req.body.cover ?? prev.cover,
+      coverPos: req.body.coverPos !== undefined ? cleanPos(req.body.coverPos) : (prev.coverPos || ''),
       excerpt: req.body.excerpt ?? prev.excerpt,
       body: req.body.body ?? prev.body,
       status: req.body.status === 'draft' ? 'draft' : req.body.status === 'published' ? 'published' : prev.status,

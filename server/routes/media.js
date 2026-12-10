@@ -6,6 +6,11 @@ const { v4: uuidv4 } = require('uuid');
 const { readJson, writeJson, UPLOADS_DIR, ensureDirs } = require('../store');
 
 const FILE = 'media.json';
+function cleanPos(v) {
+  const s = String(v || "").replace(/[^0-9.% ]/g, " ").replace(/\s+/g, " ").trim();
+  return /^\d{1,3}% \d{1,3}%$/.test(s) ? s : "";
+}
+
 const sharp = require('sharp');
 
 function load() {
@@ -94,6 +99,7 @@ function createAdminRouter() {
         req.body.childrenOnPhoto !== undefined ? !!req.body.childrenOnPhoto : prev.childrenOnPhoto,
       gallery: req.body.gallery !== undefined ? !!req.body.gallery : prev.gallery,
       frame: req.body.frame !== undefined ? String(req.body.frame || 'gallery') : prev.frame || 'gallery',
+      pos: req.body.pos !== undefined ? cleanPos(req.body.pos) : (prev.pos || ''),
     };
     save(data);
     res.json(data.items[idx]);
