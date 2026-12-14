@@ -1008,3 +1008,5 @@ main .gallery .carousel:not(.is-fullscreen) .carousel-cell > img {
 footer .logo .st-footer-pay { display: flex; flex-direction: column; align-items: center; gap: 0.55rem; margin-top: 0.9rem; width: 100%; }
 footer .logo .st-footer-pay a { width: auto; max-width: 11rem; color: #f08b3b; text-align: center; text-decoration: underline; text-underline-offset: 2px; }
 footer .logo .st-footer-pay img { width: min(240px, 100%); height: auto; background: #fff; padding: 6px; display: block; }
+footer .logo .st-admin-link { display: inline-flex; align-items: center; justify-content: center; margin-top: 0.85rem; padding: 0.7rem 1.15rem; background: #f08b3b; color: #fff !important; text-decoration: none !important; text-align: center; width: auto !important; max-width: none; font-family: BaarLemuria, Georgia, serif; letter-spacing: 0.04em; line-height: 1.2; }
+footer .logo .st-admin-link:hover { background: #e77632; color: #fff !important; }

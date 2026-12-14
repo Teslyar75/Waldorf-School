@@ -485,6 +485,15 @@ function applyThemeColors(html) {
   return injected + html;
 }
 
+function injectAdminLink(html) {
+  if (html.includes('st-admin-link') || !html.includes('logo-footer.png')) return html;
+  const block = '<a class="st-admin-link" href="/admin/">Вхід в адмінку</a>';
+  if (html.includes('class="st-footer-pay"')) {
+    return html.replace(/(<div class="st-footer-pay">[\s\S]*?<\/div>)/, '$1' + block);
+  }
+  return html.replace(/(<img[^>]+logo-footer\.png[^>]*>[\s\S]*?<a[^>]*class="bottom"[^>]*>[\s\S]*?<\/a>)/, '$1' + block);
+}
+
 function injectFooterPay(html) {
   if (html.includes('st-footer-pay') || !html.includes('class="logo flex"')) return html;
   const block = '<div class="st-footer-pay"><img src="/wp-content/uploads/help/qr-ukrsibbank.png" alt="QR-код для оплати" width="240" height="240"><a href="/wp-content/uploads/dokumenty/rekvizyty-ukrsibbank.jpg" target="_blank" rel="noopener">Реквізити для оплати</a></div>';
@@ -512,6 +521,7 @@ function createMiddleware({ books, documents }) {
     html = applyThemeColors(html);
     html = insertLayoutBlocks(html, cp);
     html = injectFooterPay(html);
+    html = injectAdminLink(html);
     const tuitionAccess = require('./tuition-access');
     if (!tuitionAccess.allowed(req)) html = tuitionAccess.stripPublic(html);
     res.type('html').send(html);
@@ -632,7 +642,7 @@ function createAdminRouter() {
   return r;
 }
 
-module.exports = { applyNav, createMiddleware, createAdminRouter, listItems, applyOverrides, applyBanner, listPages, pageCarousels, applyCarouselLists, findCarousels, cleanSlides, applyThemeColors };
+module.exports = { applyNav, createMiddleware, createAdminRouter, listItems, applyOverrides, applyBanner, listPages, pageCarousels, applyCarouselLists, findCarousels, cleanSlides, applyThemeColors, injectFooterPay, injectAdminLink };
 
 
 /* UNIFIED-LEGACY: старі WP-сторінки й записи → стиль «Структури школи».
