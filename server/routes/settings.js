@@ -25,12 +25,44 @@ function load() {
 function save(data) {
   writeJson(FILE, data);
 }
+const PALETTE = ['#f1bd98', '#e8c4b8', '#e6d3b3', '#e4d48a', '#c5d5e4', '#c9d4c0', '#d4cbe0', '#e0d2a5'];
+
+function loadCycle() {
+  const o = readJson('overrides.json', {});
+  const c = o.themeCycle && typeof o.themeCycle === 'object' ? o.themeCycle : null;
+  const raw = c && Array.isArray(c.colors) ? c.colors : [];
+  const colors = [...new Set(raw.map((x) => String(x).toLowerCase()).filter((h) => PALETTE.includes(h)))];
+  let interval = c ? Number(c.intervalSec) : 60;
+  if (!Number.isFinite(interval)) interval = 60;
+  interval = Math.max(15, Math.min(600, Math.round(interval / 15) * 15 || 60));
+  return {
+    enabled: c ? c.enabled === true : true,
+    intervalSec: interval,
+    colors: colors.length >= 2 ? colors : PALETTE.slice(),
+  };
+}
+
+function saveCycle(input) {
+  const o = readJson('overrides.json', {});
+  const colors = [...new Set((Array.isArray(input && input.colors) ? input.colors : []).map((x) => String(x).toLowerCase()).filter((h) => PALETTE.includes(h)))];
+  let interval = Number(input && input.intervalSec);
+  if (!Number.isFinite(interval)) interval = 60;
+  interval = Math.max(15, Math.min(600, Math.round(interval / 15) * 15 || 60));
+  o.themeCycle = {
+    enabled: !!(input && input.enabled === true && colors.length >= 2),
+    intervalSec: interval,
+    colors: colors.length >= 2 ? colors : PALETTE.slice(),
+  };
+  writeJson('overrides.json', o);
+  return o.themeCycle;
+}
+
 
 function createAdminRouter() {
   const router = express.Router();
 
   router.get('/', (_req, res) => {
-    res.json(load());
+    res.json({ ...load(), colorCycle: loadCycle(), palette: PALETTE });
   });
 
   router.put('/', (req, res) => {
@@ -42,10 +74,11 @@ function createAdminRouter() {
     if (req.body.paperColor !== undefined) next.paperColor = cleanHex(req.body.paperColor, prev.paperColor);
     if (req.body.frameColor !== undefined) next.frameColor = cleanHex(req.body.frameColor, prev.frameColor);
     save(next);
-    res.json(next);
+    if (req.body.colorCycle) saveCycle(req.body.colorCycle);
+    res.json({ ...next, colorCycle: loadCycle(), palette: PALETTE });
   });
 
   return router;
 }
 
-module.exports = { createAdminRouter, load };
+module.exports = { createAdminRouter, load, loadCycle, PALETTE };

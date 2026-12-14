@@ -72,6 +72,15 @@
       "title": "Правила для здобувачів освіти",
       "url": "/wp-content/uploads/dokumenty/pravyla-dlya-uchniv.pdf",
       "originalUrl": "/wp-content/uploads/dokumenty/pravyla-dlya-uchniv.docx"
+    },
+    {
+      "id": "doc-rekvizyty-ukrsibbank",
+      "order": 200,
+      "visible": true,
+      "section": "Фінансова підтримка",
+      "note": "ГО «ВАЛЬДОРФСЬКА ІНІЦІАТИВА „СТУПЕНІ“», ІПН 21698950, рахунок UA423510050000026004038863300, АТ «УКРСИББАНК»",
+      "title": "Картка з реквізитами АТ «УКРСИББАНК»",
+      "url": "/wp-content/uploads/dokumenty/rekvizyty-ukrsibbank.jpg"
     }
   ]
 }

@@ -24,6 +24,7 @@
     { id: 'trash', label: 'Кошик', permission: 'pages', group: 'system', icon: '🗑' },
     { id: 'account', label: 'Мій пароль', permission: 'password:self', group: 'system', icon: '⚿' },
     { id: 'users', label: 'Користувачі', permission: 'users', group: 'system', icon: '⚇', superOnly: true },
+    { id: 'learn', label: 'Як користуватися', permission: 'password:self', group: 'learn', icon: '✦' },
   ];
 
   const GROUPS = [
@@ -34,6 +35,7 @@
     { id: 'people', label: 'Люди' },
     { id: 'inbox', label: 'Звернення' },
     { id: 'system', label: 'Система' },
+    { id: 'learn', label: 'Навчання' },
   ];
 
   let state = {
@@ -221,6 +223,7 @@
       else if (state.tab === 'account') renderAccount(root);
       else if (state.tab === 'users') await renderUsers(root);
       else if (state.tab === 'trash') await renderTrash(root);
+      else if (state.tab === 'learn') renderLearn(root);
       else if (window.StupeniAdminExtra && window.StupeniAdminExtra[state.tab]) await window.StupeniAdminExtra[state.tab](root);
     } catch (e) {
       root.innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`;
@@ -1323,6 +1326,10 @@
         <label class="st-slider">Насиченість <input type="range" id="${name}-sat" min="8" max="70" value="40"></label>
         <label class="st-slider">Яскравість <input type="range" id="${name}-l" min="60" max="92" value="80"></label>
       </div>`;
+    const cycle = s.colorCycle || { enabled: true, intervalSec: 60, colors: presets.map((row) => row[0]) };
+    const cycleOn = new Set((cycle.colors || []).map((h) => String(h).toLowerCase()));
+    const cyclePicks = presets.map(([hex, label]) => '<label class="st-cycle-pick"><input type="checkbox" data-cycle-color value="' + hex + '"' + (cycleOn.has(hex) ? ' checked' : '') + '> <i style="background:' + hex + '"></i> ' + escapeHtml(label) + '</label>').join('');
+    const cycleHtml = '<div class="st-cycle"><label><input type="checkbox" id="s-cycle"' + (cycle.enabled !== false ? ' checked' : '') + '> Автозміна кольору підкладки і рамок статей</label><p class="muted">Колір підкладки статей і рамок фотографій до них змінюється на всіх сторінках. Слайд-шоу лишаються як є.</p><label>Інтервал, секунди <input id="s-cycle-sec" type="number" min="15" max="600" step="15" value="' + (Number(cycle.intervalSec) || 60) + '"></label><div class="st-cycle-picks">' + cyclePicks + '</div></div>';
     root.innerHTML = `
       <h2>Налаштування сайту</h2>
       <div class="panel editor">
@@ -1332,6 +1339,7 @@
         <p class="muted">Колір підкладки і рамок можна змінювати будь-коли. Готові кнопки — м’які вальдорфські відтінки. Піпетка бере будь-який колір, повзунки підкручують його. На сайті видно після збереження й оновлення сторінки.</p>
         ${field('paper', 'Підкладка', paper)}
         ${field('frame', 'Рамки фото', frame)}
+        ${cycleHtml}
         <button class="btn" id="s-save">Зберегти</button>
       </div>`;
     const hexToHsl = (hex) => {
@@ -1402,6 +1410,8 @@
       hex.dispatchEvent(new Event('change'));
     });
     $('#s-save', root).onclick = async () => {
+      const chosen = Array.from(root.querySelectorAll('[data-cycle-color]')).filter((b) => b.checked);
+      if ($('#s-cycle', root).checked && chosen.length < 2) { toast('Оберіть щонайменше два кольори'); return; }
       await api('/api/admin/settings', {
         method: 'PUT',
         body: {
@@ -1410,10 +1420,82 @@
           address: $('#s-address', root).value,
           paperColor: paperValue(),
           frameColor: frameValue(),
+          colorCycle: { enabled: $('#s-cycle', root).checked, intervalSec: Number($('#s-cycle-sec', root).value), colors: Array.from(root.querySelectorAll('[data-cycle-color]')).filter((b) => b.checked).map((b) => b.value) },
         },
       });
       toast('Збережено. Оновіть сторінку сайту, щоб побачити колір.');
     };
+  }
+
+
+  function renderLearn(root) {
+    root.innerHTML = `
+      <h2>Навчання</h2>
+      <p class="muted">Короткі уроки для тих, хто веде сайт. Розгорніть потрібний блок. Зміни на сайті з’являються після кнопки «Зберегти» й оновлення сторінки сайту.</p>
+      <div class="st-learn">
+        <details>
+          <summary>З чого почати</summary>
+          <p>Увійдіть на <b>/admin/</b> своїм логіном. Ліворуч — розділи. На «Головній» видно, скільки новин, подій, документів і нових звернень.</p>
+          <ul>
+            <li>Якщо зміни не збережено, адмінка попередить перед виходом з вкладки.</li>
+            <li>Перед видаленням завжди є підтвердження.</li>
+            <li>«Переглянути на сайті» відкриває сторінку в новій вкладці.</li>
+          </ul>
+        </details>
+        <details open>
+          <summary>Колір підкладки</summary>
+          <p>Підкладка — це м’який фон статей і блоків із фотографіями до статей. Вона змінюється на головній і на внутрішніх сторінках. Слайд-шоу «Наша школа», «Ритм року» і вчителі цей колір не змінюють.</p>
+          <p><b>Один колір.</b> Відкрийте «Налаштування».</p>
+          <ol>
+            <li>У блоці «Підкладка» оберіть готовий відтінок, візьміть колір піпеткою або підкрутіть повзунки: відтінок, насиченість, яскравість.</li>
+            <li>«Рамки фото» — окремий колір рваних рамок у фотографій до статей. Його можна зробити таким самим, як підкладка, або іншим.</li>
+            <li>Натисніть «Зберегти» й оновіть сторінку сайту.</li>
+          </ol>
+          <p><b>Автозміна.</b> Поставте прапорець «Автозміна кольору підкладки і рамок статей».</p>
+          <ul>
+            <li>Інтервал — від 15 до 600 секунд, крок 15. Наприклад, 60 — раз на хвилину.</li>
+            <li>Позначте щонайменше два кольори. Саме вони йдуть по колу, плавно.</li>
+            <li>Колір змінюється скрізь, де підкладка є фоном статті, і на рамках фотографій до цих статей.</li>
+            <li>Якщо зняти прапорець і зберегти, сайт знову показує кольори, обрані вручну.</li>
+          </ul>
+          <p><button type="button" class="btn" id="learn-settings">Відкрити налаштування</button></p>
+        </details>
+        <details>
+          <summary>Банер у шапці сторінки</summary>
+          <ol>
+            <li>Відкрийте «Банери сторінок» і оберіть сторінку. Першою стоїть головна.</li>
+            <li>Перетягніть фото або візьміть його з медіатеки.</li>
+            <li>Клацніть точку, яка має лишатися в кадрі, наприклад обличчя.</li>
+            <li>Подивіться перегляд для широкого екрана й для телефона, потім «Зберегти».</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Текст і фото на сторінках</summary>
+          <p>«Редактор сторінок» змінює заголовки, абзаци й фото на звичайних сторінках: історія, структура школи, рівні навчання, головна.</p>
+          <ul>
+            <li>Текст: відредагуйте поле й натисніть «Зберегти». Дозволені теги <b>strong</b>, <b>em</b>, посилання і перенос рядка.</li>
+            <li>Фото: «Замінити фото», точка фокусу, за потреби опис, потім «Зберегти».</li>
+            <li>«Повернути як було» скасовує правку. Самі файли сайту при цьому не переписуються.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Документи, книги, медіа</summary>
+          <ul>
+            <li><b>Документи.</b> «+ Додати»: назва, розділ, примітка, PDF або фото. Порядок — перетягуванням. Прапорець ховає документ без видалення.</li>
+            <li><b>Книги.</b> Назва, автор, опис, обкладинка, кнопки «Читати» і «Замовити». Позначка «Є в наявності на прохідній» з’являється на сайті, коли прапорець увімкнено.</li>
+            <li><b>Медіатека.</b> Можна перетягнути одразу кілька фото чи PDF. Фото зменшуються до 2000 px. Є пошук за назвою.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Календар і «Ритм року»</summary>
+          <ul>
+            <li>У «Календарі» вкажіть дати, тип події, класи й відповідальних.</li>
+            <li>Прапорець «Показувати в слайдшоу "Ритм року"» виводить подію на головну. Зручніше збирати слайди у вкладці «Ритм року»: там видно порядок, фото й кнопку прибрати слайд з головної, не видаляючи подію з календаря.</li>
+          </ul>
+        </details>
+      </div>`;
+    const btn = $('#learn-settings', root);
+    if (btn) btn.onclick = () => go('settings');
   }
 
   async function renderTrash(root) {

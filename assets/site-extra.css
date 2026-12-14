@@ -197,18 +197,37 @@ main.page .content .cms-hub li { margin: 0; font-size: 0.938vw; }
 .st-actions { display: flex; flex-wrap: wrap; gap: 1.042vw; margin: 1.563vw 0; }
 .st-actions .btn { display: inline-block; }
 
-/* ---------- Галерея: персикову прямокутну рамку прибрано */
+/* ---------- Галерея: рожева підкладка з плавною дугою, без прямокутника */
+main .gallery {
+  background-color: #e0d2a5 !important;
+  background-image: url(/wp-content/themes/waldorf/images/school-bg.png) !important;
+  background-repeat: no-repeat !important;
+  background-position: top center !important;
+  background-size: 100% 100% !important;
+  -webkit-mask-image: url(/assets/gallery-top-wave.svg), linear-gradient(#000, #000);
+  mask-image: url(/assets/gallery-top-wave.svg), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% 90px, 100% calc(100% - 58px);
+  mask-size: 100% 90px, 100% calc(100% - 58px);
+  -webkit-mask-position: top center, bottom center;
+  mask-position: top center, bottom center;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+}
+main .gallery h2 { color: #fff !important; }
+main .gallery::before { display: none !important; content: none !important; }
 main .gallery .carousel-cell:not([class*="cms-frame--"])::after,
 main .gallery .cms-frame--gallery::after { display: none; }
 main .gallery .carousel { margin-bottom: 2.8vw; }
-main .gallery .carousel-cell { background: #e0d2a5; z-index: 2; }
+main .gallery .carousel-cell { background: transparent !important; z-index: 2; }
 main .gallery .carousel-cell-image,
 main .gallery .carousel-cell > img {
   opacity: 1 !important;
   position: relative;
   z-index: 2;
 }
-main .gallery .flickity-page-dots { bottom: -2.2vw; z-index: 1; }
+main .gallery .carousel:not(.is-fullscreen) .flickity-prev-next-button.previous { left: 8vw !important; }
+main .gallery .carousel:not(.is-fullscreen) .flickity-prev-next-button.next { right: 8vw !important; }
+main .gallery .flickity-page-dots { bottom: 2.4vw !important; z-index: 1; }
 main .gallery .flickity-page-dots .dot { opacity: 0.35; }
 main .gallery .flickity-page-dots .dot.is-selected { opacity: 1; }
 
@@ -955,3 +974,37 @@ main .st-page .st-formcard .st-tuition li {
   white-space: normal;
 }
 main .st-page .st-formcard .st-tuition ul { margin: .2em 0 1em; padding-left: 1.3em; }
+
+
+/* torn photo edge, no colored frame */
+main .rhythm-year .carousel-cell::before,
+main .teachers .carousel:not(.is-fullscreen) .carousel-cell::before,
+main .gallery .carousel:not(.is-fullscreen) .carousel-cell::after {
+  display: none !important;
+  background: none !important;
+  opacity: 0 !important;
+}
+main .teachers .carousel:not(.is-fullscreen) .carousel-cell img,
+main .rhythm-year .carousel-cell img,
+main .gallery .carousel:not(.is-fullscreen) .carousel-cell-image,
+main .gallery .carousel:not(.is-fullscreen) .carousel-cell > img {
+  -webkit-mask-image: url(/wp-content/themes/waldorf/images/mask-torn-photo.png) !important;
+  mask-image: url(/wp-content/themes/waldorf/images/mask-torn-photo.png) !important;
+  -webkit-mask-size: 100% 100% !important;
+  mask-size: 100% 100% !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-position: center !important;
+  mask-position: center !important;
+}
+/* слайдер обрезает верх маски прямой линией — фото чуть меньше ячейки */
+main .gallery .carousel:not(.is-fullscreen) .carousel-cell-image,
+main .gallery .carousel:not(.is-fullscreen) .carousel-cell > img {
+  max-height: 94% !important;
+  max-width: 90% !important;
+}
+
+
+footer .logo .st-footer-pay { display: flex; flex-direction: column; align-items: center; gap: 0.55rem; margin-top: 0.9rem; width: 100%; }
+footer .logo .st-footer-pay a { width: auto; max-width: 11rem; color: #f08b3b; text-align: center; text-decoration: underline; text-underline-offset: 2px; }
+footer .logo .st-footer-pay img { width: min(240px, 100%); height: auto; background: #fff; padding: 6px; display: block; }

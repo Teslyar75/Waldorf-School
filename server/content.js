@@ -463,18 +463,33 @@ function applyThemeColors(html) {
     if (/^#[0-9a-fA-F]{6}$/.test(theme.paperColor || '')) paper = theme.paperColor;
     if (/^#[0-9a-fA-F]{6}$/.test(theme.frameColor || '')) frame = theme.frameColor;
   } catch { /* defaults */ }
-  const css = '<style id="st-colors">:root{--st-paper:' + paper + ';--st-frame:' + frame + '}'
-    + 'main .levels,main.page.school-dokumenty .docs-wrap{background-color:var(--st-paper)!important}'
-    + 'main .gallery .carousel-cell,main .levels .level-photo{background-color:var(--st-frame)!important}'
-    + 'main .levels .level .level-photo::after{background:var(--st-frame)!important;-webkit-mask:url(/wp-content/themes/waldorf/images/border-levels-home.png) center/100% 100% no-repeat;mask:url(/wp-content/themes/waldorf/images/border-levels-home.png) center/100% 100% no-repeat}'
-    + 'main .rhythm-year .carousel-cell::before{background:var(--st-frame)!important;-webkit-mask:url(/wp-content/themes/waldorf/images/border-rhythm-year.png) center/100% 100% no-repeat;mask:url(/wp-content/themes/waldorf/images/border-rhythm-year.png) center/100% 100% no-repeat}'
-    + 'main .teachers .carousel-cell::before{background:var(--st-frame)!important;-webkit-mask:url(/wp-content/themes/waldorf/images/border-teacher.png) center/100% 100% no-repeat;mask:url(/wp-content/themes/waldorf/images/border-teacher.png) center/100% 100% no-repeat}'
+  const css = '<style id="st-colors">:root{--st-paper-tone:' + paper + ';--st-photo-tone:' + frame + '}'
+    + 'main .levels,main.page.school-dokumenty .docs-wrap{background-color:var(--st-paper-tone)!important}'
+    + 'main .levels .level-photo{background-color:var(--st-photo-tone)!important}'
+    + 'main .levels .level .level-photo::after{background:var(--st-photo-tone)!important;-webkit-mask:url(/wp-content/themes/waldorf/images/border-levels-home.png) center/100% 100% no-repeat;mask:url(/wp-content/themes/waldorf/images/border-levels-home.png) center/100% 100% no-repeat}'
+    + 'main .rhythm-year .carousel-cell::before,main .teachers .carousel-cell::before,main .gallery .carousel-cell::after{display:none!important;background:none!important;opacity:0!important}'
+    + 'main .teachers .carousel:not(.is-fullscreen) .carousel-cell img,main .rhythm-year .carousel-cell img,main .gallery .carousel:not(.is-fullscreen) .carousel-cell-image,main .gallery .carousel:not(.is-fullscreen) .carousel-cell>img{-webkit-mask-image:url(/wp-content/themes/waldorf/images/mask-torn-photo.png)!important;mask-image:url(/wp-content/themes/waldorf/images/mask-torn-photo.png)!important;-webkit-mask-size:100% 100%!important;mask-size:100% 100%!important;-webkit-mask-repeat:no-repeat!important;mask-repeat:no-repeat!important;-webkit-mask-position:center!important;mask-position:center!important}'
     + 'main .gallery{min-height:0!important;height:auto!important}main .levels{height:auto!important}.st-extra-blocks{display:flex;flex-direction:column;gap:1.6vw;width:100%;margin-top:2vw}.st-extra{background:#fff7ee;padding:1.4vw 1.6vw;box-sizing:border-box}.st-extra h2{font-family:BaarLemuria,Georgia,serif;margin:0 0 .6vw}.st-extra img{max-width:min(100%,520px);height:auto;display:block;margin:.4vw 0}' + '</style>';
+  let cycleBlock = '';
+  try {
+    const cycle = require('./routes/settings').loadCycle();
+    if (cycle.enabled && cycle.colors.length >= 2) {
+      const fade = Math.max(1.2, Math.min(cycle.intervalSec * 0.45, 12));
+      cycleBlock = '<style id="st-color-fade">main .levels,main .levels.st-page,main.page.school-dokumenty .docs-wrap,main .levels .level-photo,main .levels .level .level-photo::after{transition:background-color ' + fade + 's ease,background ' + fade + 's ease}</style>'
+        + '<script id="st-color-cycle">(function(){var colors=' + JSON.stringify(cycle.colors) + ';var i=0;var root=document.documentElement;function paint(){var hex=colors[i%colors.length];i++;root.style.setProperty("--st-paper-tone",hex);root.style.setProperty("--st-photo-tone",hex);}paint();setInterval(paint,' + (cycle.intervalSec * 1000) + ');})();</script>';
+    }
+  } catch { /* static colors */ }
+  const injected = css + cycleBlock;
   if (html.includes('id="st-colors"')) return html;
-  if (html.includes('</head>')) return html.replace('</head>', css + '</head>');
-  return css + html;
+  if (html.includes('</head>')) return html.replace('</head>', injected + '</head>');
+  return injected + html;
 }
 
+function injectFooterPay(html) {
+  if (html.includes('st-footer-pay') || !html.includes('class="logo flex"')) return html;
+  const block = '<div class="st-footer-pay"><img src="/wp-content/uploads/help/qr-ukrsibbank.png" alt="QR-код для оплати" width="240" height="240"><a href="/wp-content/uploads/dokumenty/rekvizyty-ukrsibbank.jpg" target="_blank" rel="noopener">Реквізити для оплати</a></div>';
+  return html.replace(/(<img[^>]+logo-footer\.png[^>]*>[\s\S]*?<a[^>]*class="bottom"[^>]*>[\s\S]*?<\/a>)/, '$1' + block);
+}
 function createMiddleware({ books, documents }) {
   return (req, res, next) => {
     if (req.method !== 'GET' || SKIP.test(req.path)) return next();
@@ -496,6 +511,7 @@ function createMiddleware({ books, documents }) {
     html = applyNav(html, cp);
     html = applyThemeColors(html);
     html = insertLayoutBlocks(html, cp);
+    html = injectFooterPay(html);
     const tuitionAccess = require('./tuition-access');
     if (!tuitionAccess.allowed(req)) html = tuitionAccess.stripPublic(html);
     res.type('html').send(html);
@@ -616,7 +632,7 @@ function createAdminRouter() {
   return r;
 }
 
-module.exports = { applyNav, createMiddleware, createAdminRouter, listItems, applyOverrides, applyBanner, listPages, pageCarousels, applyCarouselLists, findCarousels, cleanSlides };
+module.exports = { applyNav, createMiddleware, createAdminRouter, listItems, applyOverrides, applyBanner, listPages, pageCarousels, applyCarouselLists, findCarousels, cleanSlides, applyThemeColors };
 
 
 /* UNIFIED-LEGACY: старі WP-сторінки й записи → стиль «Структури школи».

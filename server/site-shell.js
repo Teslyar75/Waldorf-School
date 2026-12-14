@@ -62,7 +62,7 @@ function wrapInShell(o) {
     .replace(/url\((['"]?)\.\.\/\.\.\//g, 'url($1/');
   if (o.extraHead) html = html.replace('</head>', o.extraHead + '\n</head>');
   if (o.scripts) html = html.replace(/<\/body>/i, o.scripts + '\n</body>');
-  try { html = require('./content').applyBanner(html, o.urlPath); html = require('./content').applyNav(html, o.urlPath); } catch { /* */ }
+  try { html = require('./content').applyBanner(html, o.urlPath); html = require('./content').applyNav(html, o.urlPath); html = require('./content').applyThemeColors(html); } catch { /* */ }
   return html;
 }
 

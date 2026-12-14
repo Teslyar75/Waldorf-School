@@ -364,3 +364,14 @@ img, table, pre { max-width: 100%; }
 .st-preview { width: 84px; height: 28px; border-radius: 999px; border: 1px solid #f1bd98; }
 .st-slider { display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: var(--muted); margin-top: .35rem; }
 .st-slider input { flex: 1; }
+.st-cycle { margin: 1rem 0; padding-top: .8rem; border-top: 1px solid #eadfce; }
+.st-cycle-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .85rem 1.2rem; margin-top: .9rem; }
+.st-cycle-pick { display: flex; align-items: center; gap: .7rem; font-size: 1rem; line-height: 1.25; }
+.st-cycle-pick input { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; }
+.st-cycle-pick i { width: 56px; height: 56px; border-radius: 10px; display: inline-block; flex: 0 0 56px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
+.st-learn { display: flex; flex-direction: column; gap: .85rem; max-width: 46rem; }
+.st-learn details { border: 1px solid #f1bd98; border-radius: 14px; background: #fff; padding: .15rem 1.1rem .85rem; }
+.st-learn summary { cursor: pointer; font-family: BaarLemuria, Georgia, serif; font-size: 1.2rem; padding: .85rem 0 .35rem; }
+.st-learn details p, .st-learn details li { line-height: 1.5; }
+.st-learn details ul, .st-learn details ol { margin: .35rem 0 .2rem 1.2rem; }
+.st-learn .btn { margin-top: .4rem; }

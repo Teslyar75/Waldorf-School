@@ -139,5 +139,19 @@
         }
       ]
     }
+  },
+  "themeCycle": {
+    "enabled": true,
+    "intervalSec": 15,
+    "colors": [
+      "#f1bd98",
+      "#e8c4b8",
+      "#e6d3b3",
+      "#e4d48a",
+      "#c5d5e4",
+      "#c9d4c0",
+      "#d4cbe0",
+      "#e0d2a5"
+    ]
   }
 }
