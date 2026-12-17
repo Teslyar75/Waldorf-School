@@ -464,7 +464,7 @@ function applyThemeColors(html) {
     if (/^#[0-9a-fA-F]{6}$/.test(theme.frameColor || '')) frame = theme.frameColor;
   } catch { /* defaults */ }
   const css = '<style id="st-colors">:root{--st-paper-tone:' + paper + ';--st-photo-tone:' + frame + '}'
-    + 'main .levels,main.page.school-dokumenty .docs-wrap{background-color:var(--st-paper-tone)!important}'
+    + 'main .levels,main.page.school-dokumenty .docs-wrap,main.page.school-calendar .cal-wrap{background-color:var(--st-paper-tone)!important}'
     + 'main .levels .level-photo{background-color:var(--st-photo-tone)!important}'
     + 'main .levels .level .level-photo::after{background:var(--st-photo-tone)!important;-webkit-mask:url(/wp-content/themes/waldorf/images/border-levels-home.png) center/100% 100% no-repeat;mask:url(/wp-content/themes/waldorf/images/border-levels-home.png) center/100% 100% no-repeat}'
     + 'main .rhythm-year .carousel-cell::before,main .teachers .carousel-cell::before,main .gallery .carousel-cell::after{display:none!important;background:none!important;opacity:0!important}'
@@ -475,7 +475,7 @@ function applyThemeColors(html) {
     const cycle = require('./routes/settings').loadCycle();
     if (cycle.enabled && cycle.colors.length >= 2) {
       const fade = Math.max(1.2, Math.min(cycle.intervalSec * 0.45, 12));
-      cycleBlock = '<style id="st-color-fade">main .levels,main .levels.st-page,main.page.school-dokumenty .docs-wrap,main .levels .level-photo,main .levels .level .level-photo::after{transition:background-color ' + fade + 's ease,background ' + fade + 's ease}</style>'
+      cycleBlock = '<style id="st-color-fade">main .levels,main .levels.st-page,main.page.school-dokumenty .docs-wrap,main.page.school-calendar .cal-wrap,main .levels .level-photo,main .levels .level .level-photo::after{transition:background-color ' + fade + 's ease,background ' + fade + 's ease}</style>'
         + '<script id="st-color-cycle">(function(){var colors=' + JSON.stringify(cycle.colors) + ';var i=0;var root=document.documentElement;function paint(){var hex=colors[i%colors.length];i++;root.style.setProperty("--st-paper-tone",hex);root.style.setProperty("--st-photo-tone",hex);}paint();setInterval(paint,' + (cycle.intervalSec * 1000) + ');})();</script>';
     }
   } catch { /* static colors */ }

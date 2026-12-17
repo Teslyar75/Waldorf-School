@@ -108,7 +108,7 @@ function mount(app, admin, requirePermission) {
   admin.use('/schools', requirePermission('pages'), schools.createAdminRouter());
   app.get('/about-us/shkoly-svitu', (q, res, next) => (q.originalUrl.split('?')[0].endsWith('/') ? next() : res.redirect(301, '/about-us/shkoly-svitu/')));
   app.get('/about-us/shkoly-svitu/', (_q, res) => {
-    const html = wrapInShell({ title: 'Вальдорфські школи світу', urlPath: '/about-us/shkoly-svitu/', crumbs: [['Про нас', '/about-us/']], description: 'Вальдорфська освіта у світі: 1283 школи в 71 країні, 1922 садки. Міжнародні організації, відомі школи, вальдорфські заклади України.', bodyHtml: renderBody(schools.publicList()) });
+    const html = wrapInShell({ title: 'Вальдорфські школи світу', urlPath: '/about-us/shkoly-svitu/', crumbs: [['Про нас', '/about-us/']], description: 'Вальдорфська освіта у світі: 1283 школи в 71 країні, 1922 садки. Міжнародні організації, відомі школи, вальдорфські заклади України.', extraHead: '<style id="st-world-headings">main .levels h2.docs-section-title{color:#1d3557!important}</style>', bodyHtml: '', after: '<div class="levels rel flex" id="levels">\n' + renderBody(schools.publicList()) + '\n</div>' });
     if (!html) return res.status(500).send('Помилка шаблону');
     res.type('html').send(html);
   });

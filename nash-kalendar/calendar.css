@@ -677,3 +677,10 @@ body.school-calendar-page footer .contact-form {
     font-size: 0.65rem;
   }
 }
+
+/* Заголовки на переливній підкладці календаря — фіксований темно-синій, щоб не зливалися з персиковою фазою */
+main.page.school-calendar .cal-wrap .cal-toolbar h2,
+main.page.school-calendar .cal-wrap .cal-side h3,
+main.page.school-calendar .cal-wrap .cal-list-section h2 {
+  color: #1d3557;
+}
