@@ -23,8 +23,11 @@ const inboxRoutes = require('./routes/inbox');
 const staffRoutes = require('./routes/staff');
 const overviewRoutes = require('./routes/overview');
 const fs = require('fs');
-
-const SITE_URL = (process.env.SITE_URL || 'https://www.waldorf-stupeni.school').replace(/\/$/, '');
+const {
+  SITE_URL,
+  isTechnicalHost,
+  resolveListenTarget,
+} = require('./seo');
 
 const ROOT = path.join(__dirname, '..');
 function sendNotFound(req, res) {
@@ -38,7 +41,6 @@ function sendNotFound(req, res) {
   } catch { /* */ }
   return res.type('html').send(html || 'Сторінку не знайдено');
 }
-const PORT = Number(process.env.PORT) || 5180;
 
 ensureDirs();
 ensureDefaultAdmin();
@@ -46,6 +48,12 @@ seed(false);
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+
+// Технічний домен CityHost (*.chost.com.ua) — не індексувати в Google
+app.use((req, res, next) => {
+  if (isTechnicalHost(req.headers.host)) res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 
 // Адмінка та API — не індексувати
 app.use(['/admin', '/api'], (_req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
@@ -82,17 +90,36 @@ app.get('/robots.txt', (_req, res) => {
 
 app.get('/sitemap.xml', (_req, res) => {
   const urls = new Set(['/']);
+  const add = (u) => {
+    let p = String(u || '').split(/[?#]/)[0];
+    if (!p || p.includes('#') || /^https?:/i.test(p)) return;
+    if (!p.startsWith('/')) p = '/' + p;
+    p = p.replace(/index\.html$/i, '');
+    if (p.startsWith('/admin') || p.startsWith('/api') || p.startsWith('/data/') || p.startsWith('/server')) return;
+    if (p !== '/' && !p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) p += '/';
+    urls.add(p);
+  };
   const walk = (items) => (items || []).forEach((i) => {
-    if (i.href && !i.href.includes('#') && !/^https?:/.test(i.href)) {
-      urls.add(('/' + i.href.replace(/^\.?\//, '')).replace(/index\.html$/, ''));
-    }
+    if (i.href) add(('/' + String(i.href).replace(/^\.?\//, '')).replace(/index\.html$/i, ''));
     walk(i.children);
   });
   const nav = navRoutes.load();
   walk(nav.left); walk(nav.right);
-  pagesRoutes.load().items.filter((p) => p.cmsManaged && p.slug !== 'nash-kalendar' && String(p.path || '').replace(/\/+$/, '') !== '/nash-kalendar').forEach((p) => urls.add('/p/' + p.slug));
-  newsRoutes.publicList().forEach((n) => n.slug && urls.add('/p/' + n.slug));
-  ['/batky/', '/vypusknyky/'].forEach((u) => urls.add(u));
+  try {
+    require('./content').listPages().forEach((p) => add(p.path));
+  } catch { /* static list optional */ }
+  pagesRoutes.load().items.filter((p) => p.cmsManaged && p.slug !== 'nash-kalendar' && String(p.path || '').replace(/\/+$/, '') !== '/nash-kalendar').forEach((p) => add('/p/' + p.slug));
+  newsRoutes.publicList().forEach((n) => n.slug && add('/p/' + n.slug));
+  ['/batky/', '/vypusknyky/', '/nash-kalendar/', '/about-us/shkoly-svitu/', '/about-us/hurtky/', '/about-us/ekrany-gadzhety-navchannya/'].forEach(add);
+  try {
+    const { readJson } = require('./store');
+    (readJson('clubs.json', { items: [] }).items || [])
+      .filter((c) => c && c.visible !== false && c.hasPage && c.slug)
+      .forEach((c) => add('/about-us/hurtky/' + c.slug + '/'));
+    (readJson('screens-learning.json', { items: [] }).items || [])
+      .filter((it) => it && it.visible !== false && it.hasPage !== false && it.slug)
+      .forEach((it) => add('/about-us/ekrany-gadzhety-navchannya/' + it.slug + '/'));
+  } catch { /* collections optional */ }
   const xml = [...urls].sort().map((u) => `  <url><loc>${SITE_URL}${encodeURI(u)}</loc></url>`).join('\n');
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xml}\n</urlset>\n`);
 });
@@ -269,10 +296,17 @@ function renderCmsArticle({ title, banner, body, date, documents }) {
 
 // Оболонка сайту — спільна (server/site-shell.js)
 const { wrapInShell } = require('./site-shell');
-function renderInShell({ title, body, documents, slug, date, banner }) {
+function renderInShell({ title, body, documents, slug, date, banner, description }) {
   const dateHtml = date ? `<p class="muted">${escapeHtml(date)}</p>` : '';
   const bannerHtml = banner ? `<p><img src="${escapeHtml(banner)}" alt="${escapeHtml(title)}"></p>` : '';
-  const html = wrapInShell({ title, urlPath: '/p/' + encodeURIComponent(slug), bodyHtml: dateHtml + bannerHtml + (body || '') + renderDocs(documents) });
+  const plain = String(body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const html = wrapInShell({
+    title,
+    urlPath: '/p/' + encodeURIComponent(slug),
+    bodyHtml: dateHtml + bannerHtml + (body || '') + renderDocs(documents),
+    description: description || plain.slice(0, 155) || undefined,
+    image: banner || undefined,
+  });
   return html || renderCmsArticle({ title, banner, body: (body || '') + renderDocs(documents), date });
 }
 
@@ -318,6 +352,7 @@ app.get('/p/:slug', (req, res) => {
   }
   const newsItem = newsRoutes.publicList().find((n) => n.slug === req.params.slug);
   if (newsItem) {
+    const plain = String(newsItem.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     return res.type('html').send(
       renderInShell({
         title: newsItem.title,
@@ -325,6 +360,7 @@ app.get('/p/:slug', (req, res) => {
         body: newsItem.body,
         date: newsItem.date,
         slug: newsItem.slug,
+        description: plain.slice(0, 155) || newsItem.title,
       })
     );
   }
@@ -346,7 +382,17 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
-app.listen(PORT, '127.0.0.1', () => {
-  console.log(`Ступені CMS: http://127.0.0.1:${PORT}/`);
-  console.log(`Адмінка:     http://127.0.0.1:${PORT}/admin/`);
-});
+const listenTarget = resolveListenTarget();
+if (listenTarget.mode === 'socket') {
+  try { fs.unlinkSync(listenTarget.path); } catch (e) { if (e && e.code !== 'ENOENT') throw e; }
+  app.listen(listenTarget.path, () => {
+    try { fs.chmodSync(listenTarget.path, 0o666); } catch { /* CityHost nginx */ }
+    console.log(`Ступені CMS: unix:${listenTarget.path}`);
+    console.log(`Адмінка:     через проксі хостингу (/admin/)`);
+  });
+} else {
+  app.listen(listenTarget.port, listenTarget.host, () => {
+    console.log(`Ступені CMS: http://${listenTarget.host}:${listenTarget.port}/`);
+    console.log(`Адмінка:     http://${listenTarget.host}:${listenTarget.port}/admin/`);
+  });
+}
