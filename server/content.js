@@ -522,6 +522,9 @@ function createMiddleware({ books, documents }) {
     html = insertLayoutBlocks(html, cp);
     html = injectFooterPay(html);
     html = injectAdminLink(html);
+    try {
+      html = require('./seo').applyPageSeo(html, { urlPath: cp });
+    } catch { /* SEO optional */ }
     const tuitionAccess = require('./tuition-access');
     if (!tuitionAccess.allowed(req)) html = tuitionAccess.stripPublic(html);
     res.type('html').send(html);
