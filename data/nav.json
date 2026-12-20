@@ -3,19 +3,19 @@
     {
       "id": "nav-home",
       "label": "Головна",
-      "href": "./index.html",
+      "href": "/",
       "visible": true
     },
     {
       "id": "nav-about",
       "label": "Про нас",
-      "href": "./about-us/index.html",
+      "href": "/about-us/",
       "visible": true,
       "children": [
         {
           "id": "nav-ped",
           "label": "Вальдорфська педагогіка",
-          "href": "./about-us/waldorf-pedagogy/index.html",
+          "href": "/about-us/waldorf-pedagogy/",
           "visible": true
         },
         {
@@ -27,13 +27,13 @@
         {
           "id": "nav-hist",
           "label": "Історія школи",
-          "href": "./about-us/history/index.html",
+          "href": "/about-us/history/",
           "visible": true
         },
         {
           "id": "nav-media",
           "label": "Медіа в освітньому процесі",
-          "href": "./about-us/media/index.html",
+          "href": "/about-us/media/",
           "visible": true
         },
         {
@@ -45,19 +45,19 @@
         {
           "id": "nav-gallery",
           "label": "Наша школа (фото)",
-          "href": "./index.html#gallery",
+          "href": "/#gallery",
           "visible": true
         },
         {
           "id": "nav-rules",
           "label": "Правила для учнів",
-          "href": "./about-us/rules/index.html",
+          "href": "/about-us/rules/",
           "visible": true
         },
         {
           "id": "nav-teachers",
           "label": "Наші вчителі та вихователі",
-          "href": "./index.html#teachers",
+          "href": "/#teachers",
           "visible": true
         },
         {
@@ -69,13 +69,13 @@
         {
           "id": "nav-method",
           "label": "Методичні матеріали",
-          "href": "./about-us/methodical-materials/index.html",
+          "href": "/about-us/methodical-materials/",
           "visible": true
         },
         {
           "id": "nav-docs",
           "label": "Документи",
-          "href": "./about-us/dokumenty/index.html",
+          "href": "/about-us/dokumenty/",
           "visible": true
         },
         {
@@ -132,43 +132,43 @@
     {
       "id": "nav-structure",
       "label": "Структура",
-      "href": "./school-structure/index.html",
+      "href": "/school-structure/",
       "visible": true,
       "children": [
         {
           "id": "nav-kg",
           "label": "Дитячий садочок “Ступені”",
-          "href": "./school-structure/kindergarten/index.html",
+          "href": "/school-structure/kindergarten/",
           "visible": true
         },
         {
           "id": "nav-el",
           "label": "Початкова школа",
-          "href": "./school-structure/elementary-school/index.html",
+          "href": "/school-structure/elementary-school/",
           "visible": true
         },
         {
           "id": "nav-sec",
           "label": "Середня школа",
-          "href": "./school-structure/secondary-school/index.html",
+          "href": "/school-structure/secondary-school/",
           "visible": true
         },
         {
           "id": "nav-hi",
           "label": "Старша школа",
-          "href": "./school-structure/high-school/index.html",
+          "href": "/school-structure/high-school/",
           "visible": true
         },
         {
           "id": "nav-corr",
           "label": "Корекційно-лікувальний блок",
-          "href": "./school-structure/correctional-treatment-block/index.html",
+          "href": "/school-structure/correctional-treatment-block/",
           "visible": true
         },
         {
           "id": "nav-sem",
           "label": "Семінар",
-          "href": "./school-structure/seminar/index.html",
+          "href": "/school-structure/seminar/",
           "visible": true
         }
       ]
@@ -183,13 +183,13 @@
     {
       "id": "nav-news",
       "label": "Новини",
-      "href": "./news/index.html",
+      "href": "/news/",
       "visible": true
     },
     {
       "id": "nav-calendar",
       "label": "Календар",
-      "href": "./nash-kalendar/index.html",
+      "href": "/nash-kalendar/",
       "visible": true
     }
   ],
@@ -197,13 +197,13 @@
     {
       "id": "nav-contacts",
       "label": "Контакти",
-      "href": "./contacts/index.html",
+      "href": "/contacts/",
       "visible": true
     },
     {
       "id": "nav-help",
       "label": "Підтримайте нас",
-      "href": "./help-us/index.html",
+      "href": "/help-us/",
       "visible": true
     }
   ]

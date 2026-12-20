@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { readJson, writeJson } = require('./store');
 const { applyRhythmYear, syncRhythmEvent } = require('./rhythm-year');
+const { normalizeIndexHtmlLinks } = require('./clean-urls');
 
 const ROOT = path.join(__dirname, '..');
 const OV_FILE = 'overrides.json';
@@ -486,7 +487,16 @@ function applyThemeColors(html) {
 }
 
 function injectAdminLink(html) {
-  if (html.includes('st-admin-link') || !html.includes('logo-footer.png')) return html;
+  // Завжди абсолютний /admin/ зі слешем: без нього браузер резолвить ./app.js від /admin → /app.js (404).
+  if (html.includes('st-admin-link')) {
+    return html.replace(/<a\b([^>]*\bclass="[^"]*\bst-admin-link\b[^"]*"[^>]*)>/i, (full, attrs) => {
+      const cleaned = /\bhref\s*=/.test(attrs)
+        ? attrs.replace(/\bhref\s*=\s*(["']).*?\1/i, 'href="/admin/"')
+        : `${attrs} href="/admin/"`;
+      return `<a${cleaned}>`;
+    });
+  }
+  if (!html.includes('logo-footer.png')) return html;
   const block = '<a class="st-admin-link" href="/admin/">Вхід в адмінку</a>';
   if (html.includes('class="st-footer-pay"')) {
     return html.replace(/(<div class="st-footer-pay">[\s\S]*?<\/div>)/, '$1' + block);
@@ -495,9 +505,11 @@ function injectAdminLink(html) {
 }
 
 function injectFooterPay(html) {
-  if (html.includes('st-footer-pay') || !html.includes('class="logo flex"')) return html;
+  if (html.includes('st-footer-pay')) return html;
+  if (!html.includes('logo-footer.png') && !html.includes('class="logo flex"')) return html;
   const block = '<div class="st-footer-pay"><img src="/wp-content/uploads/help/qr-ukrsibbank.png" alt="QR-код для оплати" width="240" height="240"><a href="/wp-content/uploads/dokumenty/rekvizyty-ukrsibbank.jpg" target="_blank" rel="noopener">Реквізити для оплати</a></div>';
-  return html.replace(/(<img[^>]+logo-footer\.png[^>]*>[\s\S]*?<a[^>]*class="bottom"[^>]*>[\s\S]*?<\/a>)/, '$1' + block);
+  const replaced = html.replace(/(<img[^>]+logo-footer\.png[^>]*>[\s\S]*?<a[^>]*class="bottom"[^>]*>[\s\S]*?<\/a>)/, '$1' + block);
+  return replaced;
 }
 function createMiddleware({ books, documents }) {
   return (req, res, next) => {
@@ -527,6 +539,7 @@ function createMiddleware({ books, documents }) {
     } catch { /* SEO optional */ }
     const tuitionAccess = require('./tuition-access');
     if (!tuitionAccess.allowed(req)) html = tuitionAccess.stripPublic(html);
+    html = normalizeIndexHtmlLinks(html);
     res.type('html').send(html);
   };
 }

@@ -60,6 +60,7 @@ function wrapInShell(o) {
   if (o.extraHead) html = html.replace('</head>', o.extraHead + '\n</head>');
   if (o.scripts) html = html.replace(/<\/body>/i, o.scripts + '\n</body>');
   try { const content = require('./content'); html = content.applyBanner(html, o.urlPath); html = content.applyNav(html, o.urlPath); html = content.applyThemeColors(html); html = content.injectFooterPay(html); html = content.injectAdminLink(html); } catch { /* */ }
+  try { html = require('./clean-urls').normalizeIndexHtmlLinks(html); } catch { /* */ }
   return html;
 }
 
