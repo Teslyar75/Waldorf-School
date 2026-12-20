@@ -49,12 +49,6 @@
           "visible": true
         },
         {
-          "id": "nav-rules",
-          "label": "Правила для учнів",
-          "href": "/about-us/rules/",
-          "visible": true
-        },
-        {
           "id": "nav-teachers",
           "label": "Наші вчителі та вихователі",
           "href": "/#teachers",

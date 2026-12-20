@@ -176,7 +176,6 @@ function seedNav() {
           { id: 'nav-hist', label: 'Історія школи', href: './about-us/history/index.html', visible: true },
           { id: 'nav-media', label: 'Медіа в освітньому процесі', href: './about-us/media/index.html', visible: true },
           { id: 'nav-gallery', label: 'Наша школа (фото)', href: '#gallery', visible: true },
-          { id: 'nav-rules', label: 'Правила школи', href: './about-us/rules/index.html', visible: true },
           { id: 'nav-teachers', label: 'Наші вчителі та вихователі', href: '#teachers', visible: true },
           { id: 'nav-method', label: 'Методичні матеріали', href: './about-us/methodical-materials/index.html', visible: true },
         ],

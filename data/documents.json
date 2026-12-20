@@ -64,12 +64,21 @@
       "url": "/wp-content/uploads/dokumenty/protydiya-nasylstvu.pdf"
     },
     {
+      "id": "doc-pravyla-uchniv-page",
+      "order": 74,
+      "visible": true,
+      "section": "Правила та поведінка",
+      "note": "Затверджено педколегією 29.05.2025",
+      "title": "Правила для учнів",
+      "url": "/about-us/rules/"
+    },
+    {
       "id": "doc-pravyla-uchniv",
       "order": 75,
       "visible": true,
       "section": "Правила та поведінка",
       "note": "Затверджено педколегією 29.05.2025",
-      "title": "Правила для здобувачів освіти",
+      "title": "Правила для учнів (PDF)",
       "url": "/wp-content/uploads/dokumenty/pravyla-dlya-uchniv.pdf",
       "originalUrl": "/wp-content/uploads/dokumenty/pravyla-dlya-uchniv.docx"
     },
