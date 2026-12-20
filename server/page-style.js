@@ -6,7 +6,7 @@ const U = '/wp-content/uploads/2023/12/';
 const ILLUS = {
   vstup: [U + 'elementary-school.jpg', U + 'kindergarten-stupeni.jpg', U + 'school2.jpg'],
   'materialno-tekhnichna-baza': [U + 'school1.jpg'],
-  rozklad: [U + 'school-day-rotated.jpg'],
+  rozklad: [],
   inkliuziia: [U + 'correctional-treatment-block.jpg'],
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
