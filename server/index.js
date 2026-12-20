@@ -113,7 +113,11 @@ app.get('/sitemap.xml', (_req, res) => {
     require('./content').listPages().forEach((p) => add(p.path));
   } catch { /* static list optional */ }
   pagesRoutes.load().items.filter((p) => p.cmsManaged && p.slug !== 'nash-kalendar' && String(p.path || '').replace(/\/+$/, '') !== '/nash-kalendar').forEach((p) => add('/p/' + p.slug));
-  newsRoutes.publicList().forEach((n) => n.slug && add('/p/' + n.slug));
+  newsRoutes.publicList().forEach((n) => {
+    if (!n.slug) return;
+    add('/' + n.slug + '/');
+    add('/p/' + n.slug);
+  });
   ['/batky/', '/vypusknyky/', '/nash-kalendar/', '/about-us/shkoly-svitu/', '/about-us/hurtky/', '/about-us/ekrany-gadzhety-navchannya/'].forEach(add);
   try {
     const { readJson } = require('./store');
@@ -368,22 +372,19 @@ app.get('/p/:slug', (req, res) => {
   }
   const newsItem = newsRoutes.publicList().find((n) => n.slug === req.params.slug);
   if (newsItem) {
-    const plain = String(newsItem.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    return res.type('html').send(
-      normalizeIndexHtmlLinks(
-        renderInShell({
-          title: newsItem.title,
-          banner: newsItem.cover,
-          body: newsItem.body,
-          date: newsItem.date,
-          slug: newsItem.slug,
-          description: plain.slice(0, 155) || newsItem.title,
-        })
-      )
-    );
+    const html = require('./news-pages').renderGeneratedArticle(newsItem, '/p/' + newsItem.slug + '/');
+    if (html) {
+      res.set('Cache-Control', 'no-cache');
+      return res.type('html').send(html);
+    }
   }
+  const unpublished = newsRoutes.load().items.find((n) => n.slug === req.params.slug);
+  if (unpublished) return sendNotFound(req, res);
   return sendNotFound(req, res);
 });
+
+// Живі сторінки новин за slug (нові записи з адмінки без статичного HTML).
+app.use(require('./news-pages').createArticleMiddleware({ sendNotFound }));
 
 // Static site (mirror) — after API routes
 app.use(contentLayer.createMiddleware({ books, documents }));

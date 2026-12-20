@@ -517,6 +517,18 @@ function createMiddleware({ books, documents }) {
     const fp = fileFor(req.path); if (!fp) return next();
     let html = fs.readFileSync(fp, 'utf8');
     const cp = canonicalPath(req.path);
+    try {
+      const newsPages = require('./news-pages');
+      if (cp === '/') html = newsPages.applyHomeNews(html);
+      if (cp === '/news/') html = newsPages.applyNewsList(html);
+      const article = newsPages.articleSlugFromPath(req.path);
+      if (article && article.kind === 'root') {
+        const item = newsPages.publishedBySlug(article.slug);
+        if (item) html = newsPages.patchStaticArticle(html, item);
+      }
+    } catch (e) {
+      console.warn('[content] news render:', e.message);
+    }
     if (cp === '/about-us/methodical-materials/') {
       html = html.replace(/<div class="levels rel flex" id="levels">[\s\S]*?(?=\s*<\/main>)/, () => renderBooks(books.publicList()));
     }
@@ -540,6 +552,7 @@ function createMiddleware({ books, documents }) {
     const tuitionAccess = require('./tuition-access');
     if (!tuitionAccess.allowed(req)) html = tuitionAccess.stripPublic(html);
     html = normalizeIndexHtmlLinks(html);
+    res.set('Cache-Control', 'no-cache');
     res.type('html').send(html);
   };
 }

@@ -41,20 +41,20 @@
   async function renderNews() {
     const box = document.querySelector('[data-cms="news"]');
     if (!box) return;
+    // Сервер уже віддав актуальний список з data/news.json — не дублюємо картки.
+    if (box.getAttribute('data-ssr-news') === '1') return;
     const { items } = await getJson('/api/public/news');
     const heading = box.querySelector('h2');
     const allNews = box.querySelector('.all-news');
     const cards = (items || [])
+      .slice(0, 5)
       .map((n) => {
-        // Старі новини з дзеркала мають папку /slug/; нові з CMS — /p/slug
-        const link = String(n.id || '').startsWith('news-')
-          ? `/${n.slug}/`
-          : `/p/${encodeURIComponent(n.slug)}`;
+        const link = `/${encodeURIComponent(n.slug)}/`;
         return `<a href="${link}" class="new flex">
           <img src="${absUrl(n.cover)}" alt=""${posAttr(n.coverPos)}>
-          <div class="title">${n.title || ''}</div>
+          <div class="title">${escHtml(n.title || '')}</div>
           <div class="date">${formatDate(n.date)}</div>
-          <div class="info">${n.excerpt || ''}</div>
+          <div class="info">${escHtml(n.excerpt || '')}</div>
           <div class="btn">Читати далі</div>
         </a>`;
       })
