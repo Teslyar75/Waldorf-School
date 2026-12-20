@@ -1010,3 +1010,123 @@ footer .logo .st-footer-pay a { width: auto; max-width: 11rem; color: #f08b3b; t
 footer .logo .st-footer-pay img { width: min(240px, 100%); height: auto; background: #fff; padding: 6px; display: block; }
 footer .logo .st-admin-link { display: inline-flex; align-items: center; justify-content: center; margin-top: 0.85rem; padding: 0.7rem 1.15rem; background: #f08b3b; color: #fff !important; text-decoration: none !important; text-align: center; width: auto !important; max-width: none; font-family: BaarLemuria, Georgia, serif; letter-spacing: 0.04em; line-height: 1.2; }
 footer .logo .st-admin-link:hover { background: #e77632; color: #fff !important; }
+
+/* ================= Розклад і режим дня (/p/rozklad) ================= */
+main .st-page.st-page--text .st-textcard,
+main .st-page .st-tsec {
+  min-width: 0;
+  max-width: 100%;
+}
+main .st-page .rozklad-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0.4em 0 1.1em;
+}
+main .st-page .rozklad-table {
+  width: 100%;
+  min-width: 28rem;
+  border-collapse: collapse;
+  background: #fff;
+  -webkit-mask-box-image: none !important;
+  mask-border: none !important;
+  border-radius: 0 !important;
+}
+main .st-page .rozklad-table th,
+main .st-page .rozklad-table td {
+  border: 1px solid #ead9c8;
+  padding: 0.45em 0.65em;
+  text-align: left;
+  vertical-align: top;
+  font-size: clamp(13px, 0.92vw, 16px);
+  line-height: 1.4;
+  color: var(--st-ink);
+}
+main .st-page .rozklad-table th {
+  background: #3b5b4a;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+main .st-page .rozklad-table tbody tr:nth-child(even) td { background: #fffaf3; }
+main .st-page .rozklad-table .rozklad-break td {
+  background: #ece6d8 !important;
+  color: #4a4333;
+  font-weight: 700;
+  text-align: center;
+}
+main .st-page details.rozklad-epoch {
+  margin: 0.55em 0;
+  background: #fff;
+  border: 1px solid #f1bd98;
+  padding: 0.15em 0.9em 0.2em;
+}
+main .st-page details.rozklad-epoch > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0.7em 0.2em;
+  font-family: var(--st-text-font, Tahoma, Verdana, sans-serif) !important;
+  text-transform: none !important;
+  font-weight: 700;
+  color: var(--st-orange-dark);
+  line-height: 1.35;
+}
+main .st-page details.rozklad-epoch > summary::-webkit-details-marker { display: none; }
+main .st-page details.rozklad-epoch > summary::before {
+  content: "▸ ";
+  color: var(--st-orange);
+}
+main .st-page details.rozklad-epoch[open] > summary::before { content: "▾ "; }
+main .st-page details.rozklad-epoch[open] { padding-bottom: 0.85em; }
+main .st-page .rozklad-pdf { margin: 0.6em 0 1em; }
+main .st-page .rozklad-pdf .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+}
+main .st-page .rozklad-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.45em;
+  list-style: none;
+  padding: 0;
+  margin: 0.4em 0 0.2em;
+}
+main .st-page .rozklad-legend li {
+  margin: 0;
+  padding: 0.4em 0.7em;
+  border-radius: 4px;
+  font-weight: 700;
+  text-align: center;
+}
+main .st-page .rozklad-weeks td.t-ivan,
+main .st-page .rozklad-legend .t-ivan { background: #dcf1e3 !important; color: #176b38; }
+main .st-page .rozklad-weeks td.t-andriy,
+main .st-page .rozklad-legend .t-andriy { background: #dceffb !important; color: #0b6694; }
+main .st-page .rozklad-weeks td.t-lyudmyla,
+main .st-page .rozklad-legend .t-lyudmyla { background: #fdf0cf !important; color: #8a5a00; }
+main .st-page .rozklad-weeks td.t-oleksiy,
+main .st-page .rozklad-legend .t-oleksiy { background: #f1e3d8 !important; color: #7a4208; }
+main .st-page .rozklad-weeks td.t-tetyana,
+main .st-page .rozklad-legend .t-tetyana { background: #ece1f5 !important; color: #5e2a86; }
+main .st-page .rozklad-weeks td.t-hanna,
+main .st-page .rozklad-legend .t-hanna { background: #fff7b0 !important; color: #222; }
+main .st-page .rozklad-weeks td.t-yulia,
+main .st-page .rozklad-legend .t-yulia { background: #fbe0e0 !important; color: #b3261e; }
+main .st-page .rozklad-legend .t-ruslana { background: #e3e3e3 !important; color: #222; }
+main .st-page .rozklad-weeks td.t-teal,
+main .st-page .rozklad-legend .t-teal,
+main .st-page .rozklad-weeks .t-teal { background: #d2f5f5 !important; color: #1d5555; }
+main .st-page .rozklad-weeks td.t-split { background: #f7f3ea !important; }
+main .st-page .rozklad-weeks .t-oleksiy { background: #f1e3d8; color: #7a4208; padding: 0 0.2em; }
+@media (max-width: 768px) {
+  main .st-page .rozklad-table { min-width: 34rem; }
+  main .st-page .rozklad-weeks { min-width: 40rem; }
+  main .st-page .rozklad-table th,
+  main .st-page .rozklad-table td { padding: 0.4em 0.5em; font-size: 13px; }
+  main .st-page details.rozklad-epoch { padding-left: 0.7em; padding-right: 0.7em; }
+  main .st-page .rozklad-legend { grid-template-columns: 1fr; }
+}
