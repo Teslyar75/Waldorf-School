@@ -368,12 +368,6 @@ function seedNav() {
           },
           { id: 'nav-gallery', label: 'Наша школа (фото)', href: './index.html#gallery', visible: true },
           {
-            id: 'nav-rules',
-            label: 'Правила школи',
-            href: './about-us/rules/index.html',
-            visible: true,
-          },
-          {
             id: 'nav-teachers',
             label: 'Наші вчителі та вихователі',
             href: './index.html#teachers',

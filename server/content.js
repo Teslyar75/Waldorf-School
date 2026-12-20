@@ -375,10 +375,12 @@ function renderDocuments(html, docs) {
       return '<a class="cms-doc cms-doc--img" href="' + esc(d.url) + '" target="_blank" rel="noopener"><img src="' + esc(d.url) + '" alt="' + esc(d.title) + '" loading="lazy"><span class="cms-doc-title">' + esc(d.title) + '</span><span class="cms-doc-open">Відкрити повний розмір →</span></a>';
     }
     const isPdf = /\.pdf(\?|$)/i.test(d.url || '') || /\.pdf(\?|$)/i.test(original || '');
-    const icon = isPdf ? 'PDF' : 'DOC';
-    const openLabel = original && !/\.pdf(\?|$)/i.test(href) ? 'Переглянути / оригінал →' : 'Відкрити / завантажити →';
+    const isDoc = /\.docx?(\?|$)/i.test(href) || /\.docx?(\?|$)/i.test(original || '');
+    const isPage = !/\.(pdf|docx?|jpe?g|png|webp|gif)(\?|$)/i.test(href);
+    const icon = isPdf ? 'PDF' : (isDoc ? 'DOC' : (isPage ? 'WWW' : 'DOC'));
+    const openLabel = isPage ? 'Читати на сайті →' : (original && !/\.pdf(\?|$)/i.test(href) ? 'Переглянути / оригінал →' : 'Відкрити / завантажити →');
     const origLink = original ? '<a class="cms-doc-orig" href="' + esc(original) + '" download>Завантажити оригінал</a>' : '';
-    const blank = /\.html(\?|$)/i.test(href) ? '' : ' target="_blank" rel="noopener"';
+    const blank = isPage || /\.html(\?|$)/i.test(href) ? '' : ' target="_blank" rel="noopener"';
     return '<div class="cms-doc"><a href="' + esc(href) + '"' + blank + '><span class="cms-doc-icon">' + icon + '</span><span class="cms-doc-title">' + esc(d.title) + '</span>' + (d.note ? '<span class="muted">' + esc(d.note) + '</span>' : '') + '<span class="cms-doc-open">' + openLabel + '</span></a>' + origLink + '</div>';
   };
   const cards = sections.map((g) => '<h2 class="docs-section-title">' + esc(g.name) + '</h2>\n<div class="cms-docs-grid">' + g.items.map(cardFor).join('\n') + '</div>').join('\n');
