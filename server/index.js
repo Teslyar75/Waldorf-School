@@ -28,6 +28,7 @@ const {
   isTechnicalHost,
   resolveListenTarget,
 } = require('./seo');
+const { indexHtmlRedirectTarget, normalizeIndexHtmlLinks } = require('./clean-urls');
 
 const ROOT = path.join(__dirname, '..');
 function sendNotFound(req, res) {
@@ -38,6 +39,7 @@ function sendNotFound(req, res) {
     html = require('./site-shell').wrapInShell({ title: 'Сторінку не знайдено', urlPath: req.path, bodyHtml: '',
       after: '<div class="levels rel flex st-page st-page--text" id="st-page"><h2>Сторінку не знайдено</h2><div class="st-textcard st-404"><p>На жаль, такої сторінки немає або її перенесли.</p><p><a class="btn orange" href="/">На головну</a> <a class="btn orange" href="/contacts/">Контакти</a></p></div></div>' });
     if (html) html = html.replace('<head>', '<head>\n<meta name="robots" content="noindex">');
+    if (html) html = normalizeIndexHtmlLinks(html);
   } catch { /* */ }
   return res.type('html').send(html || 'Сторінку не знайдено');
 }
@@ -69,11 +71,13 @@ const DUPLICATES = {
 app.use((req, res, next) => {
   const m = req.path.match(/^\/([a-z-]+)(\/(index\.html)?)?$/);
   if (m && DUPLICATES[m[1]]) return res.redirect(301, '/' + DUPLICATES[m[1]] + '/');
-  // INDEX-REDIRECT: /шлях/index.html → /шлях/ для CMS-сторінок, яких немає як файлів (гуртки, школи світу, /p/…)
-  if (/\/index\.html$/.test(req.path) && !req.path.startsWith('/admin') && !req.path.startsWith('/api/')) {
-    const base = req.path.slice(0, -'index.html'.length);
-    let exists = false; try { exists = fs.existsSync(path.join(__dirname, '..', decodeURIComponent(req.path))); } catch { /* */ }
-    if (!exists) return res.redirect(301, base + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
+  // INDEX-REDIRECT: /шлях/index.html → /шлях/ (коли запит доходить до Express, а не до статики Nginx)
+  if (!req.path.startsWith('/admin') && !req.path.startsWith('/api/')) {
+    const clean = indexHtmlRedirectTarget(req.path);
+    if (clean) {
+      const q = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      return res.redirect(301, clean + q);
+    }
   }
   // Службові копії WordPress (/r/, /feed/, /comments/) — закрито
   // старі WP-адреси «/r/» (копії випадкового запису в дзеркалі) → список новин
@@ -233,8 +237,20 @@ app.use((req, res, next) => {
   next();
 });
 
-// Admin SPA
-app.use('/admin', express.static(path.join(ROOT, 'admin')));
+// Admin SPA: канонічна адреса завжди /admin/ (зі слешем), без index.html.
+// Інакше відносні ./app.js на сторінці /admin резолвляться в /app.js і дають 404.
+// У Express /admin і /admin/ — один і той самий маршрут, тому звіряємо req.path.
+app.use((req, res, next) => {
+  if (req.path === '/admin' || req.path === '/admin/index.html') {
+    const q = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+    return res.redirect(301, '/admin/' + q);
+  }
+  next();
+});
+app.get('/admin/', (_req, res) => {
+  res.sendFile(path.join(ROOT, 'admin', 'index.html'));
+});
+app.use('/admin', express.static(path.join(ROOT, 'admin'), { index: false, redirect: false }));
 app.get('/admin/*', (_req, res) => {
   res.sendFile(path.join(ROOT, 'admin', 'index.html'));
 });
@@ -348,20 +364,22 @@ app.get('/p/:slug', (req, res) => {
     if (/data-site-form/.test(body || '') && !html.includes('/assets/site-forms.js')) {
       html = html.replace('</body>', '<script src="/assets/site-forms.js?v=20261210w"></script>\n</body>');
     }
-    return res.type('html').send(html);
+    return res.type('html').send(normalizeIndexHtmlLinks(html));
   }
   const newsItem = newsRoutes.publicList().find((n) => n.slug === req.params.slug);
   if (newsItem) {
     const plain = String(newsItem.body || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     return res.type('html').send(
-      renderInShell({
-        title: newsItem.title,
-        banner: newsItem.cover,
-        body: newsItem.body,
-        date: newsItem.date,
-        slug: newsItem.slug,
-        description: plain.slice(0, 155) || newsItem.title,
-      })
+      normalizeIndexHtmlLinks(
+        renderInShell({
+          title: newsItem.title,
+          banner: newsItem.cover,
+          body: newsItem.body,
+          date: newsItem.date,
+          slug: newsItem.slug,
+          description: plain.slice(0, 155) || newsItem.title,
+        })
+      )
     );
   }
   return sendNotFound(req, res);
