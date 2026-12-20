@@ -1079,7 +1079,12 @@ main .st-page details.rozklad-epoch > summary::before {
 }
 main .st-page details.rozklad-epoch[open] > summary::before { content: "▾ "; }
 main .st-page details.rozklad-epoch[open] { padding-bottom: 0.85em; }
-main .st-page .rozklad-pdf { margin: 0.6em 0 1em; }
+main .st-page .rozklad-pdf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  margin: 0.6em 0 1em;
+}
 main .st-page .rozklad-pdf .btn {
   display: inline-flex;
   align-items: center;
